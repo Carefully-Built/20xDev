@@ -32,8 +32,8 @@ export const update = mutation({
     organizationId: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireOrganizationUser(ctx, args.organizationId);
-    await getScopedNote(ctx, args.id, args.organizationId);
+    const currentUser = await requireOrganizationUser(ctx, args.organizationId);
+    await getScopedNote(ctx, args.id, args.organizationId, currentUser);
     await ctx.db.patch(args.id, { ...args.data, ...updateTimestampFields() });
 
     return ctx.db.get(args.id);
@@ -46,8 +46,8 @@ export const remove = mutation({
     organizationId: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireOrganizationUser(ctx, args.organizationId);
-    await getScopedNote(ctx, args.id, args.organizationId);
+    const currentUser = await requireOrganizationUser(ctx, args.organizationId);
+    await getScopedNote(ctx, args.id, args.organizationId, currentUser);
     await ctx.db.delete(args.id);
   },
 });

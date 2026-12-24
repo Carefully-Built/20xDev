@@ -4,6 +4,7 @@ import { DashboardShell } from './_components/dashboard-shell';
 
 import { syncAuthenticatedUser } from '@/lib/convex-user-sync';
 import { getActiveOrganizationId, listUserOrganizations } from '@/lib/organization-memberships';
+import { isOrganizationAdmin } from '@/lib/organization-role';
 import { getSession } from '@/lib/session';
 import { isSuperAdminEmailAllowed } from '@/lib/super-admin-access';
 import { ConvexClientProvider, OrganizationProvider, UserProvider } from '@/providers';
@@ -29,11 +30,9 @@ export default async function DashboardLayout({
   });
   const organizationId = getActiveOrganizationId(organizations, session.organizationId);
 
-  try {
-    await syncAuthenticatedUser(session.user, organizationId);
-  } catch (error) {
-    console.error('Error syncing authenticated user:', error);
-  }
+  const role = organizations.find(({ id }) => id === organizationId)?.role;
+
+  await syncAuthenticatedUser(session.user, organizationId, isOrganizationAdmin(role));
 
   const name =
     `${session.user.firstName ?? ''} ${session.user.lastName ?? ''}`.trim() || session.user.email;

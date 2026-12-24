@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 import { listUserOrganizations } from '@/lib/organization-memberships';
+import { isOrganizationAdmin } from '@/lib/organization-role';
 import { getSession } from '@/lib/session';
 import { workos } from '@/lib/workos';
 
@@ -14,16 +15,11 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-const ADMIN_ROLE_HINTS = ['admin', 'owner'] as const;
-
 async function canManageOrganization(userId: string, organizationId: string): Promise<boolean> {
   const organizations = await listUserOrganizations(userId);
   const organization = organizations.find((item) => item.id === organizationId);
 
-  return Boolean(
-    organization &&
-      ADMIN_ROLE_HINTS.some((hint) => organization.role.toLowerCase().includes(hint)),
-  );
+  return isOrganizationAdmin(organization?.role);
 }
 
 export async function PATCH(request: NextRequest, { params }: RouteParams): Promise<NextResponse> {

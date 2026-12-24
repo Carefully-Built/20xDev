@@ -37,6 +37,7 @@ export const organizationsTable = defineTable({
   updatedAt: v.number(),
 })
   .index('by_workos_id', ['workosId'])
+  .index('by_logo', ['logoId'])
   // Compound index so multi-app maintenance scans can filter by app + workosId.
   .index('by_app_workos', ['appSlug', 'workosId']);
 

@@ -58,7 +58,10 @@ export const integrationPreferencesValidator = v.object({
   ),
 });
 
-/** Identity fields a sync may write. It carries no role on purpose. */
+/**
+ * Identity fields a sync may write. The app's `admin` role follows the admin
+ * membership of the organization; without the flag the stored role is kept.
+ */
 export const syncedUserValidator = v.object({
   workosId: v.string(),
   email: v.string(),
@@ -66,4 +69,5 @@ export const syncedUserValidator = v.object({
   lastName: v.optional(v.string()),
   imageUrl: v.optional(v.string()),
   organizationId: v.optional(v.string()),
+  isOrganizationAdmin: v.optional(v.boolean()),
 });

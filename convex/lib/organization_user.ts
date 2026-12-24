@@ -40,6 +40,18 @@ export async function requireOrganizationUser(
   return user;
 }
 
+/** Like `requireOrganizationUser`, for changes only the app's `admin` role may make. */
+export async function requireOrganizationAdmin(
+  ctx: OrganizationCtx,
+  organizationId: string
+): Promise<Doc<'users'>> {
+  const user = await requireOrganizationUser(ctx, organizationId);
+  if (user.role !== 'admin') {
+    throw new Error('Forbidden');
+  }
+  return user;
+}
+
 /** The caller's user in the organization their session is scoped to. */
 export async function requireCurrentUser(ctx: OrganizationCtx): Promise<Doc<'users'>> {
   const organizationId = getAuthOrganizationId(await ctx.auth.getUserIdentity());

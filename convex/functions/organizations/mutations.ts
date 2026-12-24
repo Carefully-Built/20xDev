@@ -1,7 +1,8 @@
 import { v } from 'convex/values';
 
 import { mutation } from '../../_generated/server';
-import { requireCurrentUser, requireOrganizationUser } from '../../lib/organization_user';
+import { requireCurrentUser, requireOrganizationAdmin } from '../../lib/organization_user';
+import { claimUpload, deleteUpload } from '../../lib/uploads';
 
 // Per-app environment isolation guard. The Convex deployment's env vars carry
 // the identity of the app it belongs to. Every mutation that touches the
@@ -70,9 +71,10 @@ export const saveLogo = mutation({
     storageId: v.id('_storage'),
   },
   handler: async (ctx, args) => {
-    await requireOrganizationUser(ctx, args.workosId);
+    const currentUser = await requireOrganizationAdmin(ctx, args.workosId);
     const env = assertOurEnvironment();
     const { clientId, appSlug } = env;
+    await claimUpload(ctx, args.storageId, args.workosId, currentUser);
     const now = Date.now();
 
     // Check if organization exists
@@ -88,7 +90,7 @@ export const saveLogo = mutation({
 
       // Delete old logo if exists
       if (existing.logoId) {
-        await ctx.storage.delete(existing.logoId);
+        await deleteUpload(ctx, existing.logoId);
       }
 
       // Update with new logo + lazily backfill the env-isolation fields when
@@ -125,7 +127,7 @@ export const saveLogo = mutation({
 export const deleteLogo = mutation({
   args: { workosId: v.string() },
   handler: async (ctx, args) => {
-    await requireOrganizationUser(ctx, args.workosId);
+    await requireOrganizationAdmin(ctx, args.workosId);
     const env = assertOurEnvironment();
     const org = await ctx.db
       .query('organizations')
@@ -140,7 +142,7 @@ export const deleteLogo = mutation({
     assertRowBelongsToUs(org, env, 'delete the logo of', args.workosId);
 
     // Delete from storage
-    await ctx.storage.delete(org.logoId);
+    await deleteUpload(ctx, org.logoId);
 
     // Update organization
     await ctx.db.patch(org._id, {

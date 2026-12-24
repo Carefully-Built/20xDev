@@ -6,13 +6,13 @@ import { upsertUserRecord } from '../../lib/workos_user_sync';
 import { integrationPreferencesValidator, syncedUserValidator } from '../../tables/users';
 
 /**
- * Writes a user row and its organization, so it must not be public. It takes no
- * role: a new row starts as `member` and an existing one keeps its role.
+ * Writes a user row, its organization and its admin role, so it must not be
+ * public.
  */
 export const syncFromWorkOS = internalMutation({
   args: syncedUserValidator,
-  handler: async (ctx, { organizationId, ...user }) => {
-    return upsertUserRecord(ctx, user, organizationId);
+  handler: async (ctx, { isOrganizationAdmin, organizationId, ...user }) => {
+    return upsertUserRecord(ctx, user, organizationId, isOrganizationAdmin);
   },
 });
 

@@ -2,7 +2,7 @@ import { v } from 'convex/values';
 
 import { query } from '../../_generated/server';
 import { getOrganizationUser } from '../../lib/organization_user';
-import { getScopedNote } from './helpers';
+import { canSeeNote, getScopedNote } from './helpers';
 
 export const getById = query({
   args: {
@@ -15,7 +15,7 @@ export const getById = query({
       return null;
     }
 
-    return getScopedNote(ctx, args.id, args.organizationId);
+    return getScopedNote(ctx, args.id, args.organizationId, currentUser);
   },
 });
 
@@ -27,10 +27,12 @@ export const listByOrganization = query({
       return [];
     }
 
-    return ctx.db
+    const notes = await ctx.db
       .query('notes')
       .withIndex('by_organization', (q) => q.eq('organizationId', args.organizationId))
       .order('desc')
       .collect();
+
+    return notes.filter((note) => canSeeNote(note, currentUser));
   },
 });

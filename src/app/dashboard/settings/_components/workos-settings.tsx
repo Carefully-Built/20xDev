@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect } from 'react';
 
 import { signOutAction } from '@/app/(auth)/actions';
+import { isOrganizationAdmin } from '@/lib/organization-role';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 
@@ -95,9 +96,7 @@ export function WorkOSOrganizationSettings({ organization }: AccountWidgetsProps
   const generateUploadUrl = useMutation(api.functions.organizations.mutations.generateUploadUrl);
   const saveLogo = useMutation(api.functions.organizations.mutations.saveLogo);
   const deleteLogo = useMutation(api.functions.organizations.mutations.deleteLogo);
-  const canEditOrganization = Boolean(
-    organization && ['admin', 'owner'].some((role) => organization.role.toLowerCase().includes(role)),
-  );
+  const canEditOrganization = isOrganizationAdmin(organization?.role);
 
   const handleOrganizationSave = async ({
     logoFile,

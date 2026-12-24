@@ -3,6 +3,19 @@ import { v } from 'convex/values';
 import { query } from '../../_generated/server';
 import { getOrganizationUser } from '../../lib/organization_user';
 
+import type { Doc } from '../../_generated/dataModel';
+import type { QueryCtx } from '../../_generated/server';
+
+type FileWithUrl = Omit<Doc<'files'>, 'storageId'> & { url: string | null };
+
+/** The storage id stays on the server: clients need the URL only. */
+async function withUrl(
+  ctx: QueryCtx,
+  { storageId, ...file }: Doc<'files'>,
+): Promise<FileWithUrl> {
+  return { ...file, url: await ctx.storage.getUrl(storageId) };
+}
+
 /**
  * Get all files for an organization with URLs
  */
@@ -21,10 +34,7 @@ export const listByOrganization = query({
 
     // Get URLs for all files
     return Promise.all(
-      files.map(async (file) => ({
-        ...file,
-        url: await ctx.storage.getUrl(file.storageId),
-      }))
+      files.map((file) => withUrl(ctx, file))
     );
   },
 });
@@ -40,10 +50,7 @@ export const getById = query({
       return null;
     }
 
-    return {
-      ...file,
-      url: await ctx.storage.getUrl(file.storageId),
-    };
+    return withUrl(ctx, file);
   },
 });
 
@@ -68,10 +75,7 @@ export const listByType = query({
     const filtered = allFiles.filter((f) => f.mimeType.startsWith(args.mimeTypePrefix));
 
     return Promise.all(
-      filtered.map(async (file) => ({
-        ...file,
-        url: await ctx.storage.getUrl(file.storageId),
-      }))
+      filtered.map((file) => withUrl(ctx, file))
     );
   },
 });

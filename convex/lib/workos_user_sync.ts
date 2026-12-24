@@ -11,6 +11,17 @@ export interface SyncedWorkOSUser {
 
 type UserRole = Doc<'users'>['role'];
 
+/** Only `admin` follows the organization; other roles belong to the app. */
+function resolveRole(current: UserRole | undefined, isOrganizationAdmin?: boolean): UserRole {
+  if (isOrganizationAdmin) {
+    return 'admin';
+  }
+  if (isOrganizationAdmin === false && current === 'admin') {
+    return 'member';
+  }
+  return current ?? 'member';
+}
+
 function getUserName(user: SyncedWorkOSUser): string | undefined {
   return [user.firstName, user.lastName].filter(Boolean).join(' ') || undefined;
 }
@@ -39,7 +50,7 @@ export async function upsertUserRecord(
   ctx: MutationCtx,
   user: SyncedWorkOSUser,
   organizationId?: string,
-  role: UserRole = 'member',
+  isOrganizationAdmin?: boolean,
 ): Promise<Id<'users'>> {
   const existing = organizationId
     ? await ctx.db
@@ -54,7 +65,7 @@ export async function upsertUserRecord(
   const record = {
     ...getSyncedUserFields(user),
     organizationId,
-    role: existing?.role ?? role,
+    role: resolveRole(existing?.role, isOrganizationAdmin),
     updatedAt,
   };
 

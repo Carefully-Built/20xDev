@@ -2,6 +2,7 @@ import { v } from 'convex/values';
 
 import { mutation } from '../../_generated/server';
 import { requireCurrentUser, requireOrganizationUser } from '../../lib/organization_user';
+import { claimUpload, deleteUpload } from '../../lib/uploads';
 import { buildFileUploadedNotification } from '../notifications/builders';
 import { createNotification } from '../notifications/helpers';
 
@@ -53,6 +54,7 @@ export const saveFile = mutation({
   },
   handler: async (ctx, args) => {
     const currentUser = await requireOrganizationUser(ctx, args.organizationId);
+    await claimUpload(ctx, args.storageId, args.organizationId, currentUser);
     const createdAt = Date.now();
     const fileId = await ctx.db.insert('files', {
       storageId: args.storageId,
@@ -92,7 +94,6 @@ export const rename = mutation({
   handler: async (ctx, args) => {
     await requireFile(ctx, args.id);
     await ctx.db.patch(args.id, { name: args.name });
-    return await ctx.db.get(args.id);
   },
 });
 
@@ -104,10 +105,7 @@ export const remove = mutation({
   handler: async (ctx, args) => {
     const file = await requireFile(ctx, args.id);
 
-    // Delete from storage
-    await ctx.storage.delete(file.storageId);
-    
-    // Delete from database
+    await deleteUpload(ctx, file.storageId);
     await ctx.db.delete(args.id);
   },
 });

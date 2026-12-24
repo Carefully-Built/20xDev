@@ -33,6 +33,7 @@ export const filesTable = defineTable({
   // Timestamps
   createdAt: v.number(),
 })
+  .index('by_storage', ['storageId'])
   .index('by_organization', ['organizationId'])
   .index('by_uploaded_by', ['uploadedBy'])
   .index('by_created', ['organizationId', 'createdAt'])

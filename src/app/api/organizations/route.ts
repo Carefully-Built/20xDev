@@ -38,7 +38,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     await refreshSession(org.id);
 
-    await syncAuthenticatedUser(session.user, org.id);
+    await syncAuthenticatedUser(session.user, org.id, true);
 
     return NextResponse.json({
       success: true,

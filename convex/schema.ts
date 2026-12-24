@@ -6,6 +6,7 @@ import { contactsTable } from './tables/contacts';
 import { notesTable } from './tables/notes';
 import { notificationsTable } from './tables/notifications';
 import { organizationsTable } from './tables/organizations';
+import { uploadsTable } from './tables/uploads';
 import { usersTable } from './tables/users';
 
 // ============================================================
@@ -21,4 +22,5 @@ export default defineSchema({
   notes: notesTable,
   notifications: notificationsTable,
   organizations: organizationsTable,
+  uploads: uploadsTable,
 });

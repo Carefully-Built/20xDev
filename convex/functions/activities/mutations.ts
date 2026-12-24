@@ -73,15 +73,15 @@ export const update = mutation({
     organizationId: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireOrganizationUser(ctx, args.organizationId);
-    await getScopedActivity(ctx, args.id, args.organizationId);
+    const currentUser = await requireOrganizationUser(ctx, args.organizationId);
+    await getScopedActivity(ctx, args.id, args.organizationId, currentUser);
     await assertOrganizationMembers(ctx, args.organizationId, [
       ...(args.data.assignedUserId ? [args.data.assignedUserId] : []),
       ...(args.data.participantUserIds ?? []),
     ]);
     await ctx.db.patch(args.id, {
       ...args.data,
-      title: args.data.title?.trim(),
+      ...(args.data.title === undefined ? {} : { title: args.data.title.trim() }),
       ...updateTimestampFields(),
     });
 
@@ -95,8 +95,8 @@ export const remove = mutation({
     organizationId: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireOrganizationUser(ctx, args.organizationId);
-    await getScopedActivity(ctx, args.id, args.organizationId);
+    const currentUser = await requireOrganizationUser(ctx, args.organizationId);
+    await getScopedActivity(ctx, args.id, args.organizationId, currentUser);
     await ctx.db.delete(args.id);
   },
 });
@@ -108,8 +108,8 @@ export const attachGoogleCalendarEvent = mutation({
     organizationId: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireOrganizationUser(ctx, args.organizationId);
-    await getScopedActivity(ctx, args.id, args.organizationId);
+    const currentUser = await requireOrganizationUser(ctx, args.organizationId);
+    await getScopedActivity(ctx, args.id, args.organizationId, currentUser);
     await ctx.db.patch(args.id, {
       googleCalendarEventId: args.googleCalendarEventId,
       ...updateTimestampFields(),

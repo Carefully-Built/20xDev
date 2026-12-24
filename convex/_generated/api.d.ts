@@ -41,6 +41,7 @@ import type * as functions_users_queries from "../functions/users/queries.js";
 import type * as http from "../http.js";
 import type * as lib_organization_user from "../lib/organization_user.js";
 import type * as lib_server_proof from "../lib/server_proof.js";
+import type * as lib_uploads from "../lib/uploads.js";
 import type * as lib_workos_user_sync from "../lib/workos_user_sync.js";
 import type * as tables_activities from "../tables/activities.js";
 import type * as tables_contacts from "../tables/contacts.js";
@@ -49,6 +50,7 @@ import type * as tables_index from "../tables/index.js";
 import type * as tables_notes from "../tables/notes.js";
 import type * as tables_notifications from "../tables/notifications.js";
 import type * as tables_organizations from "../tables/organizations.js";
+import type * as tables_uploads from "../tables/uploads.js";
 import type * as tables_users from "../tables/users.js";
 
 import type {
@@ -91,6 +93,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   "lib/organization_user": typeof lib_organization_user;
   "lib/server_proof": typeof lib_server_proof;
+  "lib/uploads": typeof lib_uploads;
   "lib/workos_user_sync": typeof lib_workos_user_sync;
   "tables/activities": typeof tables_activities;
   "tables/contacts": typeof tables_contacts;
@@ -99,6 +102,7 @@ declare const fullApi: ApiFromModules<{
   "tables/notes": typeof tables_notes;
   "tables/notifications": typeof tables_notifications;
   "tables/organizations": typeof tables_organizations;
+  "tables/uploads": typeof tables_uploads;
   "tables/users": typeof tables_users;
 }>;
 

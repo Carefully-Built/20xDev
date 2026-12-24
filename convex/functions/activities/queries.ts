@@ -2,7 +2,7 @@ import { v } from 'convex/values';
 
 import { query } from '../../_generated/server';
 import { getOrganizationUser } from '../../lib/organization_user';
-import { formatUserName, listUsersById } from './helpers';
+import { canSeeActivity, formatUserName, listUsersById } from './helpers';
 
 export const listByOrganization = query({
   args: { organizationId: v.string() },
@@ -12,11 +12,12 @@ export const listByOrganization = query({
       return [];
     }
 
-    const activities = await ctx.db
+    const allActivities = await ctx.db
       .query('activities')
       .withIndex('by_organization', (q) => q.eq('organizationId', args.organizationId))
       .order('desc')
       .collect();
+    const activities = allActivities.filter((activity) => canSeeActivity(activity, currentUser));
     const userIds = [
       ...new Set(
         activities.flatMap((activity) => [
