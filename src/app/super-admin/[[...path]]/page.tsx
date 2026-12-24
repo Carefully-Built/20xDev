@@ -21,20 +21,25 @@ async function getOrganizationLogoUrl(organizationId: string): Promise<string | 
 
 /**
  * The kit builds the single sign-on URL itself and cannot attach a state. Point
- * it at the route that does; everything else is the real client.
+ * it at the route that does; everything else is the real client. The getters
+ * keep the client lazy: the build loads this module without credentials.
  */
 const superAdminWorkos = {
-  organizations: workos.organizations,
-  userManagement: new Proxy(workos.userManagement, {
-    get(target, property): unknown {
-      if (property === 'getAuthorizationUrl') {
-        return ({ organizationId = '' }: { organizationId?: string }): string =>
-          `/api/auth/authorize?${new URLSearchParams({ organization_id: organizationId }).toString()}`;
-      }
-      const value: unknown = Reflect.get(target, property);
-      return typeof value === 'function' ? (value.bind(target) as unknown) : value;
-    },
-  }),
+  get organizations(): typeof workos.organizations {
+    return workos.organizations;
+  },
+  get userManagement(): typeof workos.userManagement {
+    return new Proxy(workos.userManagement, {
+      get(target, property): unknown {
+        if (property === 'getAuthorizationUrl') {
+          return ({ organizationId = '' }: { organizationId?: string }): string =>
+            `/api/auth/authorize?${new URLSearchParams({ organization_id: organizationId }).toString()}`;
+        }
+        const value: unknown = Reflect.get(target, property);
+        return typeof value === 'function' ? (value.bind(target) as unknown) : value;
+      },
+    });
+  },
 };
 
 const SuperAdminPage = createSuperAdminPage({
