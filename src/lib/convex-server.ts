@@ -1,4 +1,5 @@
 import { api } from '@convex/_generated/api';
+import { signServerPayload, SYNC_USER_PURPOSE } from '@convex/lib/server_proof';
 import { ConvexHttpClient } from 'convex/browser';
 
 import type { Id } from '@convex/_generated/dataModel';
@@ -15,28 +16,28 @@ interface SyncUserParams {
   profilePictureUrl?: string | null;
 }
 
-function getUserName(user: SyncUserParams): string | undefined {
-  return [user.firstName, user.lastName].filter(Boolean).join(' ') || undefined;
-}
-
 async function syncConvexUser(
   user: SyncUserParams,
   organizationId?: string,
 ): Promise<Id<'users'> | null> {
-  if (!convexServer) {
-    console.warn('Convex not configured - skipping user sync');
+  const secret = process.env.WORKOS_API_KEY;
+  if (!convexServer || !secret) {
+    console.warn('Convex or WorkOS not configured - skipping user sync');
     return null;
   }
 
-  return convexServer.mutation(api.functions.users.mutations.syncFromWorkOS, {
+  const payload = {
     workosId: user.id,
     email: user.email,
-    name: getUserName(user),
     firstName: user.firstName ?? undefined,
     lastName: user.lastName ?? undefined,
     imageUrl: user.profilePictureUrl ?? undefined,
     organizationId,
-    role: 'member',
+  };
+
+  return convexServer.action(api.functions.users.actions.syncFromServer, {
+    user: payload,
+    proof: await signServerPayload(secret, SYNC_USER_PURPOSE, payload),
   });
 }
 

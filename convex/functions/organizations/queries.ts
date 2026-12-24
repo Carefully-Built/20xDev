@@ -4,7 +4,9 @@ import { query } from '../../_generated/server';
 
 // ============================================================
 // GET ORGANIZATION BY WORKOS ID
-// Returns organization with logo URL if available
+// Public by design: the server reads logos before a Convex token exists, for
+// every organization the user can switch to. It returns the logo and nothing
+// else from the row.
 // ============================================================
 
 export const getByWorkosId = query({
@@ -25,9 +27,6 @@ export const getByWorkosId = query({
       logoUrl = await ctx.storage.getUrl(org.logoId);
     }
 
-    return {
-      ...org,
-      logoUrl,
-    };
+    return { workosId: org.workosId, logoUrl };
   },
 });

@@ -1,9 +1,22 @@
 import { v } from 'convex/values';
 
 import { mutation } from '../../_generated/server';
-import { requireOrganizationUser } from '../../lib/organization_user';
+import { requireCurrentUser, requireOrganizationUser } from '../../lib/organization_user';
 import { buildFileUploadedNotification } from '../notifications/builders';
 import { createNotification } from '../notifications/helpers';
+
+import type { Doc, Id } from '../../_generated/dataModel';
+import type { MutationCtx } from '../../_generated/server';
+
+/** The file, once the caller is known to belong to its organization. */
+async function requireFile(ctx: MutationCtx, id: Id<'files'>): Promise<Doc<'files'>> {
+  const file = await ctx.db.get(id);
+  if (!file) {
+    throw new Error('File not found');
+  }
+  await requireOrganizationUser(ctx, file.organizationId);
+  return file;
+}
 
 /**
  * Generate an upload URL for client-side file upload
@@ -11,6 +24,7 @@ import { createNotification } from '../notifications/helpers';
 export const generateUploadUrl = mutation({
   args: {},
   handler: async (ctx) => {
+    await requireCurrentUser(ctx);
     return await ctx.storage.generateUploadUrl();
   },
 });
@@ -76,6 +90,7 @@ export const rename = mutation({
     name: v.string(),
   },
   handler: async (ctx, args) => {
+    await requireFile(ctx, args.id);
     await ctx.db.patch(args.id, { name: args.name });
     return await ctx.db.get(args.id);
   },
@@ -87,9 +102,8 @@ export const rename = mutation({
 export const remove = mutation({
   args: { id: v.id('files') },
   handler: async (ctx, args) => {
-    const file = await ctx.db.get(args.id);
-    if (!file) throw new Error('File not found');
-    
+    const file = await requireFile(ctx, args.id);
+
     // Delete from storage
     await ctx.storage.delete(file.storageId);
     

@@ -39,3 +39,12 @@ export async function requireOrganizationUser(
   await requireUserInOrganization(ctx, user._id, organizationId);
   return user;
 }
+
+/** The caller's user in the organization their session is scoped to. */
+export async function requireCurrentUser(ctx: OrganizationCtx): Promise<Doc<'users'>> {
+  const organizationId = getAuthOrganizationId(await ctx.auth.getUserIdentity());
+  if (!organizationId) {
+    throw new Error('Forbidden');
+  }
+  return requireOrganizationUser(ctx, organizationId);
+}

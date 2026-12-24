@@ -1,0 +1,198 @@
+/// <reference types="vite/client" />
+import { convexTest, type TestConvex } from 'convex-test';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+
+import { api, internal } from '@convex/_generated/api';
+import { signServerPayload, SYNC_USER_PURPOSE } from '@convex/lib/server_proof';
+import schema from '@convex/schema';
+
+import type { Id } from '@convex/_generated/dataModel';
+
+const modules = import.meta.glob([
+  '../../convex/**/*.{js,ts}',
+  '!../../convex/**/*.d.ts',
+  '!../../convex/convex.config.ts',
+]);
+const secret = 'test-server-key';
+const user = { workosId: 'user_a', email: 'a@example.com', organizationId: 'org_a' };
+
+type Backend = TestConvex<typeof schema>;
+
+let t: Backend;
+let userA: Id<'users'>;
+let userB: Id<'users'>;
+
+/** A signed-in browser: the token carries the user and the active organization. */
+function as(subject: string, organizationId: string): ReturnType<Backend['withIdentity']> {
+  return t.withIdentity({ subject, org_id: organizationId });
+}
+
+beforeEach(async () => {
+  vi.stubEnv('WORKOS_API_KEY', secret);
+  vi.stubEnv('WORKOS_CLIENT_ID', 'client_test');
+  t = convexTest(schema, modules);
+  userA = await t.mutation(internal.functions.users.mutations.syncFromWorkOS, user);
+  userB = await t.mutation(internal.functions.users.mutations.syncFromWorkOS, {
+    workosId: 'user_b',
+    email: 'b@example.com',
+    organizationId: 'org_b',
+  });
+});
+
+describe('sign-in sync', () => {
+  const { syncFromServer } = api.functions.users.actions;
+
+  test('writes a member when the server signed the payload', async () => {
+    const payload = { ...user, workosId: 'user_c', firstName: undefined };
+    const proof = await signServerPayload(secret, SYNC_USER_PURPOSE, payload);
+    const id = await t.action(syncFromServer, { user: payload, proof });
+    const row = await t.run(async (ctx) => ctx.db.get(id));
+    expect(row).toMatchObject({ workosId: 'user_c', organizationId: 'org_a', role: 'member' });
+  });
+
+  test('refuses a payload changed after signing', async () => {
+    const proof = await signServerPayload(secret, SYNC_USER_PURPOSE, user);
+    await expect(
+      t.action(syncFromServer, { user: { ...user, organizationId: 'org_b' }, proof }),
+    ).rejects.toThrow('Unauthorized');
+  });
+
+  test.each([
+    ['another key', async () => signServerPayload('other', SYNC_USER_PURPOSE, user)],
+    ['another purpose', async () => signServerPayload(secret, 'other', user)],
+    [
+      'an expired proof',
+      async () => signServerPayload(secret, SYNC_USER_PURPOSE, user, Date.now() - 120_000),
+    ],
+    [
+      'a far-future proof',
+      async () => signServerPayload(secret, SYNC_USER_PURPOSE, user, Date.now() + 600_000),
+    ],
+    ['a malformed signature', () => ({ expiresAt: Date.now() + 1000, signature: 'zz' })],
+  ])('refuses %s', async (_name, createProof) => {
+    await expect(t.action(syncFromServer, { user, proof: await createProof() })).rejects.toThrow(
+      'Unauthorized',
+    );
+  });
+
+  test('refuses everything when the deployment has no key', async () => {
+    const proof = await signServerPayload(secret, SYNC_USER_PURPOSE, user);
+    vi.stubEnv('WORKOS_API_KEY', '');
+    await expect(t.action(syncFromServer, { user, proof })).rejects.toThrow('Unauthorized');
+  });
+
+  test('keeps the role of an existing row', async () => {
+    await t.run(async (ctx) => ctx.db.patch(userA, { role: 'admin' }));
+    await t.mutation(internal.functions.users.mutations.syncFromWorkOS, user);
+    expect(await t.run(async (ctx) => (await ctx.db.get(userA))?.role)).toBe('admin');
+  });
+});
+
+describe('user preferences', () => {
+  const { updateIntegrationPreferences } = api.functions.users.mutations;
+
+  test('a user can change their own row only', async () => {
+    const colleague = await t.mutation(internal.functions.users.mutations.syncFromWorkOS, {
+      ...user,
+      workosId: 'user_c',
+    });
+    const args = { organizationId: 'org_a', integrationPreferences: {} };
+    await expect(
+      as('user_a', 'org_a').mutation(updateIntegrationPreferences, { ...args, id: colleague }),
+    ).rejects.toThrow('Forbidden');
+    await expect(
+      as('user_a', 'org_a').mutation(updateIntegrationPreferences, { ...args, id: userA }),
+    ).resolves.toMatchObject({ _id: userA });
+  });
+});
+
+describe('files', () => {
+  const { mutations, queries } = api.functions.files;
+
+  async function insertFile(): Promise<Id<'files'>> {
+    return t.run(async (ctx) => {
+      const storageId = await ctx.storage.store(new Blob(['content']));
+      return ctx.db.insert('files', {
+        name: 'a.txt',
+        mimeType: 'text/plain',
+        size: 7,
+        storageId,
+        organizationId: 'org_a',
+        uploadedBy: userA,
+        createdAt: 1,
+      });
+    });
+  }
+
+  test('members read and rename the files of their organization', async () => {
+    const id = await insertFile();
+    const member = as('user_a', 'org_a');
+    expect(
+      await member.query(queries.listByOrganization, { organizationId: 'org_a' }),
+    ).toHaveLength(1);
+    await member.mutation(mutations.rename, { id, name: 'b.txt' });
+    expect(await member.query(queries.getById, { id })).toMatchObject({ name: 'b.txt' });
+    await expect(member.mutation(mutations.generateUploadUrl, {})).resolves.toBeTypeOf('string');
+  });
+
+  test('nobody else can read, rename, remove or upload', async () => {
+    const id = await insertFile();
+    for (const caller of [t, as('user_b', 'org_b'), as('user_b', 'org_a')]) {
+      expect(await caller.query(queries.listByOrganization, { organizationId: 'org_a' })).toEqual(
+        [],
+      );
+      expect(await caller.query(queries.getById, { id })).toBeNull();
+      await expect(caller.mutation(mutations.rename, { id, name: 'x' })).rejects.toThrow(
+        'Forbidden',
+      );
+      await expect(caller.mutation(mutations.remove, { id })).rejects.toThrow('Forbidden');
+    }
+    await expect(t.mutation(mutations.generateUploadUrl, {})).rejects.toThrow('Forbidden');
+  });
+});
+
+describe('organization logo', () => {
+  const { mutations, queries } = api.functions.organizations;
+
+  test('members save it, others cannot, and the public query returns the logo only', async () => {
+    const storageId = await t.run(async (ctx) => ctx.storage.store(new Blob(['logo'])));
+    await expect(
+      as('user_b', 'org_b').mutation(mutations.saveLogo, { workosId: 'org_a', storageId }),
+    ).rejects.toThrow('Forbidden');
+    await expect(t.mutation(mutations.deleteLogo, { workosId: 'org_a' })).rejects.toThrow(
+      'Forbidden',
+    );
+    await as('user_a', 'org_a').mutation(mutations.saveLogo, { workosId: 'org_a', storageId });
+    const logo = await t.query(queries.getByWorkosId, { workosId: 'org_a' });
+    expect(Object.keys(logo ?? {}).sort()).toEqual(['logoUrl', 'workosId']);
+  });
+
+  test('refuses a row that belongs to another application', async () => {
+    const storageId = await t.run(async (ctx) => {
+      await ctx.db.insert('organizations', {
+        workosId: 'org_a',
+        workosClientId: 'client_other',
+        createdAt: 1,
+        updatedAt: 1,
+      });
+      return ctx.storage.store(new Blob(['logo']));
+    });
+    await expect(
+      as('user_a', 'org_a').mutation(mutations.saveLogo, { workosId: 'org_a', storageId }),
+    ).rejects.toThrow('workosClientId mismatch');
+  });
+});
+
+describe('activities', () => {
+  test('refuse users of another organization', async () => {
+    const { create } = api.functions.activities.mutations;
+    const args = (participant: Id<'users'>) => ({
+      organizationId: 'org_a',
+      data: { title: 'Call', assignedUserId: userA, participantUserIds: [participant] },
+    });
+    await expect(as('user_a', 'org_a').mutation(create, args(userB))).rejects.toThrow(
+      'User not found',
+    );
+    await expect(as('user_a', 'org_a').mutation(create, args(userA))).resolves.toBeTypeOf('string');
+  });
+});

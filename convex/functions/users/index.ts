@@ -1,12 +1,12 @@
 /**
  * Users API
  *
- * All queries and mutations for the users table.
- *
- * Usage: users.getById(), users.create(), users.syncFromWorkOS(), etc.
+ * All queries, mutations and actions for the users table. User rows are written
+ * by the WorkOS webhook and by the signed sign-in sync, never by a client.
  *
  * @module convex/users
  */
 
 export * from './queries';
 export * from './mutations';
+export * from './actions';

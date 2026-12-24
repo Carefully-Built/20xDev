@@ -1,4 +1,4 @@
-import type { Doc } from '../../_generated/dataModel';
+import type { Doc, Id } from '../../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../../_generated/server';
 
 export async function getScopedActivity(
@@ -13,6 +13,19 @@ export async function getScopedActivity(
   }
 
   return activity;
+}
+
+/** An activity must not point at a user row of another organization. */
+export async function assertOrganizationMembers(
+  ctx: MutationCtx,
+  organizationId: string,
+  userIds: readonly Id<'users'>[],
+): Promise<void> {
+  const users = await Promise.all([...new Set(userIds)].map((id) => ctx.db.get(id)));
+
+  if (users.some((user) => user?.organizationId !== organizationId)) {
+    throw new Error('User not found');
+  }
 }
 
 export async function listUsersById(

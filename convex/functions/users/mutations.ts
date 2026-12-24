@@ -1,82 +1,18 @@
 import { v } from 'convex/values';
 
-import { mutation } from '../../_generated/server';
+import { internalMutation, mutation } from '../../_generated/server';
+import { requireOrganizationUser } from '../../lib/organization_user';
 import { upsertUserRecord } from '../../lib/workos_user_sync';
-import {
-  createUserValidator,
-  integrationPreferencesValidator,
-  updateUserValidator,
-} from '../../tables/users';
+import { integrationPreferencesValidator, syncedUserValidator } from '../../tables/users';
 
-export const create = mutation({
-  args: createUserValidator,
-  handler: async (ctx, args) => {
-    const now = Date.now();
-    return await ctx.db.insert('users', {
-      ...args,
-      createdAt: now,
-      updatedAt: now,
-    });
-  },
-});
-
-export const update = mutation({
-  args: {
-    id: v.id('users'),
-    data: updateUserValidator,
-  },
-  handler: async (ctx, args) => {
-    const { id, data } = args;
-    await ctx.db.patch(id, {
-      ...data,
-      updatedAt: Date.now(),
-    });
-    return await ctx.db.get(id);
-  },
-});
-
-export const remove = mutation({
-  args: { id: v.id('users') },
-  handler: async (ctx, args) => {
-    await ctx.db.delete(args.id);
-  },
-});
-
-export const syncFromWorkOS = mutation({
-  args: createUserValidator,
-  handler: async (ctx, args) => {
-    return upsertUserRecord(ctx, {
-      workosId: args.workosId,
-      email: args.email,
-      firstName: args.firstName,
-      lastName: args.lastName,
-      imageUrl: args.imageUrl,
-    }, args.organizationId, args.role);
-  },
-});
-
-export const updateOrganizationContext = mutation({
-  args: {
-    workosId: v.string(),
-    organizationId: v.optional(v.string()),
-  },
-  handler: async (ctx, args) => {
-    const user = await ctx.db
-      .query('users')
-      .withIndex('by_workos_id', (q) => q.eq('workosId', args.workosId))
-      .first();
-
-    if (!user || !args.organizationId) {
-      return null;
-    }
-
-    return upsertUserRecord(ctx, {
-      workosId: user.workosId,
-      email: user.email,
-      firstName: user.firstName,
-      lastName: user.lastName,
-      imageUrl: user.imageUrl,
-    }, args.organizationId, user.role);
+/**
+ * Writes a user row and its organization, so it must not be public. It takes no
+ * role: a new row starts as `member` and an existing one keeps its role.
+ */
+export const syncFromWorkOS = internalMutation({
+  args: syncedUserValidator,
+  handler: async (ctx, { organizationId, ...user }) => {
+    return upsertUserRecord(ctx, user, organizationId);
   },
 });
 
@@ -87,10 +23,10 @@ export const updateIntegrationPreferences = mutation({
     integrationPreferences: integrationPreferencesValidator,
   },
   handler: async (ctx, args) => {
-    const user = await ctx.db.get(args.id);
+    const currentUser = await requireOrganizationUser(ctx, args.organizationId);
 
-    if (!user || user.organizationId !== args.organizationId) {
-      throw new Error('User not found for organization');
+    if (currentUser._id !== args.id) {
+      throw new Error('Forbidden');
     }
 
     await ctx.db.patch(args.id, {

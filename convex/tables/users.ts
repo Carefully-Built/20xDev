@@ -58,24 +58,12 @@ export const integrationPreferencesValidator = v.object({
   ),
 });
 
-export const createUserValidator = v.object({
+/** Identity fields a sync may write. It carries no role on purpose. */
+export const syncedUserValidator = v.object({
   workosId: v.string(),
   email: v.string(),
-  name: v.optional(v.string()),
   firstName: v.optional(v.string()),
   lastName: v.optional(v.string()),
   imageUrl: v.optional(v.string()),
   organizationId: v.optional(v.string()),
-  role: userRoleValidator,
-  integrationPreferences: v.optional(integrationPreferencesValidator),
-});
-
-export const updateUserValidator = v.object({
-  name: v.optional(v.string()),
-  firstName: v.optional(v.string()),
-  lastName: v.optional(v.string()),
-  imageUrl: v.optional(v.string()),
-  organizationId: v.optional(v.string()),
-  role: v.optional(userRoleValidator),
-  integrationPreferences: v.optional(integrationPreferencesValidator),
 });

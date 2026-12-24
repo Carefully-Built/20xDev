@@ -5,9 +5,8 @@
 
 // Users
 export {
-  createUserValidator,
   integrationPreferencesValidator,
-  updateUserValidator,
+  syncedUserValidator,
   userRoleValidator,
   usersTable,
 } from './users';
@@ -19,15 +18,6 @@ export {
   activityStatusValidator,
   activityVisibilityValidator,
 } from './activities';
-
-// Items
-export {
-  itemsTable,
-  itemStatusValidator,
-  itemPriorityValidator,
-  createItemValidator,
-  updateItemValidator,
-} from './items';
 
 // Contacts
 export {

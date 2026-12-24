@@ -4,7 +4,7 @@ import { createTimestampFields, updateTimestampFields } from '@carefully-built/s
 import { mutation } from '../../_generated/server';
 import { requireOrganizationUser } from '../../lib/organization_user';
 import { activityMutationDataValidator } from '../../tables/activities';
-import { getScopedActivity } from './helpers';
+import { assertOrganizationMembers, getScopedActivity } from './helpers';
 
 const defaultActivityType = {
   color: '#0EA5E9',
@@ -37,6 +37,10 @@ export const create = mutation({
     if (!participantUserIds?.length) {
       throw new Error('At least one participant is required');
     }
+    await assertOrganizationMembers(ctx, args.organizationId, [
+      assignedUserId,
+      ...participantUserIds,
+    ]);
     const now = Date.now();
 
     return ctx.db.insert('activities', {
@@ -71,6 +75,10 @@ export const update = mutation({
   handler: async (ctx, args) => {
     await requireOrganizationUser(ctx, args.organizationId);
     await getScopedActivity(ctx, args.id, args.organizationId);
+    await assertOrganizationMembers(ctx, args.organizationId, [
+      ...(args.data.assignedUserId ? [args.data.assignedUserId] : []),
+      ...(args.data.participantUserIds ?? []),
+    ]);
     await ctx.db.patch(args.id, {
       ...args.data,
       title: args.data.title?.trim(),
