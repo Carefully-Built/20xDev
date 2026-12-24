@@ -92,7 +92,7 @@ A fork can start the dashboard sidebar collapsed by setting
 `NEXT_PUBLIC_SIDEBAR_DEFAULT_COLLAPSED=1`. Unset (default) leaves it expanded,
 exactly as 20xdev ships. The toggle inside the sidebar still works either way.
 
-## 7. Internationalization (locale default + switcher)
+## 7. Internationalization
 
 The app uses [gt-next](https://generaltranslation.com) (General Translation). The
 supported locales and default live in `gt.config.json` (`en`, `it`; default `en`).
@@ -106,14 +106,13 @@ supported locales and default live in `gt.config.json` (`en`, `it`; default `en`
   priority is **cookie → `Accept-Language` → default (`en`)**, so a first-time
   Italian-browser visitor sees Italian content, matching the embedded WorkOS
   widget (which already localizes to the browser).
-- **Language switcher.** `src/components/shared/language-switcher.tsx` wraps
-  gt-next's `<LocaleSelector>` (lists the `gt.config.json` locales) and is placed
-  in the footer. Selecting a language writes the `generaltranslation.locale`
-  cookie and re-renders; the cookie then overrides `Accept-Language`.
+- **Language switcher.** The template does not include one. To add it, render
+  gt-next's `<LocaleSelector>` (it lists the `gt.config.json` locales) where the
+  product needs it. Selecting a language writes the `generaltranslation.locale`
+  cookie, which then overrides `Accept-Language`.
 - **A fork adds a language** by adding its locale to `gt.config.json` `locales`
-  (and providing translations via the GT project) — the switcher and detection
-  pick it up automatically. A single-locale fork: `<LocaleSelector>` renders
-  nothing, and detection always resolves to the one locale.
+  (and providing translations via the GT project); detection picks it up. With a
+  single locale, detection always resolves to that one.
 
 ## What this does NOT cover yet (follow-ups)
 

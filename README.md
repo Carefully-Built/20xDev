@@ -18,7 +18,6 @@ The project already has a working foundation for:
 - Contacts, notes, calendar and files flows
 - Blog backed by Sanity content
 - Basic internationalization plumbing with General Translation
-- Optional PostHog client instrumentation
 
 The project does **not** yet have real application code for several technologies that are still mentioned in the website stack showcase or older docs. The logo checklist below is the source of truth.
 
@@ -51,7 +50,7 @@ The project does **not** yet have real application code for several technologies
 | Done | Logo | Technology | Status | Notes |
 |---|---|---|---|---|
 | [x] | <img src="public/images/stack/sanity.png" alt="Sanity" width="22" /> | Sanity | Implemented | Blog and webhook route; host the Studio as its own project |
-| [x] | <img src="public/images/stack/posthog.png" alt="PostHog" width="22" /> | PostHog | Implemented | Client integration exists in the app |
+| [ ] | <img src="public/images/stack/posthog.png" alt="PostHog" width="22" /> | PostHog | Not implemented | Variable names are reserved; no code reads them |
 | [ ] | <img src="public/images/stack/gt.svg" alt="General Translation" width="22" /> | General Translation | Partial | Package and locale config exist, app-wide localization is incomplete |
 | [ ] | <img src="public/images/stack/datafast.png" alt="DataFast" width="22" /> | DataFast | Not implemented | Mentioned only |
 | [ ] | <img src="public/images/stack/indexnow.png" alt="IndexNow" width="22" /> | IndexNow | Not implemented | Mentioned only |
@@ -96,7 +95,7 @@ These variables are referenced by the current codebase or scripts:
 | Variable | Required | Purpose |
 |---|---|---|
 | `NEXT_PUBLIC_CONVEX_URL` | Yes | Convex client URL used by the app |
-| `CONVEX_DEPLOY_KEY` | Production only | Required when production builds should deploy Convex |
+| `CONVEX_DEPLOY_KEY` | On Vercel | A `prod:` key in Production, a `dev:` key in Preview. Never one key for both |
 | `WORKOS_API_KEY` | Yes | WorkOS server SDK |
 | `WORKOS_CLIENT_ID` | Yes | WorkOS AuthKit / OAuth flows |
 | `WORKOS_COOKIE_PASSWORD` | Yes | Session encryption |
@@ -106,9 +105,9 @@ These variables are referenced by the current codebase or scripts:
 | `NEXT_PUBLIC_SANITY_PROJECT_ID` | Yes for Sanity | Sanity client; the blog is empty without it |
 | `NEXT_PUBLIC_SANITY_DATASET` | Yes for Sanity | Sanity dataset |
 | `SANITY_REVALIDATE_SECRET` | Needed for webhook revalidation | Validates Sanity webhook requests |
-| `NEXT_PUBLIC_POSTHOG_KEY` | Optional | Enables PostHog in the frontend |
-| `NEXT_PUBLIC_POSTHOG_HOST` | Optional | Overrides default PostHog host |
-| `NEXT_PUBLIC_POSTHOG_DEV` | Optional | Allows PostHog during development |
+| `NEXT_PUBLIC_POSTHOG_KEY` | Optional | Reserved for PostHog, not read yet |
+| `NEXT_PUBLIC_POSTHOG_HOST` | Optional | Reserved for PostHog, not read yet |
+| `NEXT_PUBLIC_POSTHOG_DEV` | Optional | Reserved for PostHog, not read yet |
 
 ## Product And Setup Checklist
 
@@ -234,7 +233,7 @@ The requested implementation is Resend through the official Convex Resend compon
 
 ### PostHog
 
-- [x] Frontend PostHog wrapper/provider exists
+- [ ] Add the frontend PostHog provider
 - [ ] Add `NEXT_PUBLIC_POSTHOG_KEY`
 - [ ] Add `NEXT_PUBLIC_POSTHOG_HOST` if needed
 - [ ] Decide whether tracking should run in development via `NEXT_PUBLIC_POSTHOG_DEV`
@@ -344,14 +343,33 @@ bun run format
 
 Notes:
 
-- On Vercel, builds of `main` and `develop` deploy Convex first when `CONVEX_DEPLOY_KEY` is set (see `vercel.json`). Other builds only build the app.
+- On Vercel, `scripts/vercel-build.sh` deploys Convex with the app: production builds use the production deployment, `develop` uses the development one, and other branches only build the app. It stops the build when the key belongs to the other deployment, or when a production app has no key.
 - `bun.lock` is the only lockfile.
+
+## Convex Environment
+
+Each Convex deployment (development and production) needs its own variables. Without them it refuses to start.
+
+| Variable | Value |
+|---|---|
+| `WORKOS_CLIENT_ID` | Same as the app that uses the deployment |
+| `WORKOS_API_KEY` | Same as the app that uses the deployment |
+| `WORKOS_WEBHOOK_SECRET` | Signing secret of the webhook below |
+
+1. In WorkOS, add a webhook to `https://<deployment>.convex.site/workos/webhook` with the events `user.created`, `user.updated` and `user.deleted`.
+2. Set the three variables: `npx convex env set WORKOS_WEBHOOK_SECRET <secret>`, and so on. Add `--prod` for production.
+3. Run `npx convex dev`, or deploy.
 
 ## Access Model
 
 - **Routes are private by default.** `src/middleware.ts` lists the public paths; anything else needs a session. Pages redirect to `/login` and API routes answer 401. Add a new public page or a self-authenticated endpoint (a webhook, for example) to `PUBLIC_PREFIXES`.
 - **Convex functions check the caller's organization** with `requireOrganizationUser` or `getOrganizationUser` from `convex/lib/organization_user.ts`.
-- **New accounts start unverified.** Sign-up never passes `emailVerified: true`. WorkOS emails a 6-digit code, and `/verify-email` finishes the sign-in; the pending token stays in a sealed, httpOnly cookie for ten minutes. A new code can be requested once a minute. `createSession` refuses an unverified user. Keep the "Email verification" emails on in WorkOS, or send the code yourself.
+- **New accounts start unverified.** Sign-up never passes `emailVerified: true`. WorkOS emails a 6-digit code, and `/verify-email` finishes the sign-in; the pending token stays in a sealed, httpOnly cookie for ten minutes. A new code can be requested once a minute. `createSession` refuses an unverified user. If email verification is off in WorkOS, the app sends the code itself. Keep the verification emails on: without them no code arrives.
+- **Sign-ins that leave the app start at `/api/auth/authorize`.** It ties the request to the browser with a random, single-use state; the callback refuses any other. In WorkOS, set the application's "Initiate login URI" to this URL, so that impersonation and identity-provider logins start here too.
+- **Logging out ends the WorkOS session.** Once its access token has expired, `getSession` asks WorkOS whether the session is still active, so a copied cookie stops working within minutes.
+- **The app's `admin` role follows the organization.** The server sync copies admin membership to `users.role`; check that role with `requireOrganizationAdmin`, not the WorkOS role.
+- **A storage id from a client is not proof of ownership.** Call `claimUpload` from `convex/lib/uploads.ts` before saving one, and `deleteUpload` to remove it.
+- **Private notes and activities** are visible to their author; activities also to the assignee and participants.
 - **User rows are written by the server only:** by the WorkOS webhook and by the sign-in sync, which is signed with `WORKOS_API_KEY`. Set the same key on the app and on the Convex deployment.
 
 ## Project Structure
