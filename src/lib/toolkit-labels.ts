@@ -54,12 +54,6 @@ export const associationPickerLabels = {
   },
 } satisfies AssociationPickerLabelsInput;
 
-export const smartTableActionLabels = {
-  view: 'View',
-  edit: 'Edit',
-  delete: 'Delete',
-};
-
 export const notesCrudLabels = {
   addNoteLabel: 'Add note',
   searchPlaceholder: 'Search notes...',
