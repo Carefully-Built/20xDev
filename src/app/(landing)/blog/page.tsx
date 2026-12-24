@@ -11,7 +11,7 @@ import type { Category, PostListItem } from '@/types/blog';
 import type { Metadata } from 'next';
 
 import { siteConfig } from '@/config/site';
-import { client } from '@/sanity/lib/client';
+import { fetchContent } from '@/sanity/lib/client';
 import { getCategoriesQuery, getPostCountQuery, getPostsQuery } from '@/sanity/lib/queries';
 
 const POSTS_PER_PAGE = 12;
@@ -32,19 +32,12 @@ async function getBlogPageData(offset: number): Promise<{
   totalCount: number;
 }> {
   const [posts, totalCount, categories] = await Promise.all([
-    client.fetch<PostListItem[]>(
-      getPostsQuery,
-      { offset, limit: offset + POSTS_PER_PAGE },
-      { next: { tags: ['posts'] } },
-    ),
-    client.fetch<number>(getPostCountQuery, {}, { next: { tags: ['posts'] } }),
-    client.fetch<Category[]>(
-      getCategoriesQuery,
-      {},
-      {
-        next: { tags: ['categories'] },
-      },
-    ),
+    fetchContent<PostListItem[]>(getPostsQuery, [], {
+      params: { offset, limit: offset + POSTS_PER_PAGE },
+      tags: ['posts'],
+    }),
+    fetchContent<number>(getPostCountQuery, 0, { tags: ['posts'] }),
+    fetchContent<Category[]>(getCategoriesQuery, [], { tags: ['categories'] }),
   ]);
 
   return { categories, posts, totalCount };

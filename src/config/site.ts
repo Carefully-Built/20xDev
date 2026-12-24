@@ -36,7 +36,6 @@ const socialTwitter = process.env.NEXT_PUBLIC_BRAND_TWITTER ?? 'https://twitter.
 // dangling links, and the route itself 404s (see the route guards).
 const featureMarketingSite = process.env.NEXT_PUBLIC_FEATURE_MARKETING_SITE !== '0';
 const featureBlog = process.env.NEXT_PUBLIC_FEATURE_BLOG !== '0';
-const featureStudio = process.env.NEXT_PUBLIC_FEATURE_STUDIO !== '0';
 
 const mainNav: readonly SiteLink[] = [
   link('Pricing', '/pricing'),
@@ -76,6 +75,7 @@ const footerColumns: readonly FooterColumn[] = [
     links: [
       link('Privacy Policy', '/privacy'),
       link('Terms', '/terms'),
+      link('Cookie Policy', '/cookies'),
       link('Support', '/contact'),
     ],
   },
@@ -123,7 +123,6 @@ export const siteConfig = {
   features: {
     marketingSite: featureMarketingSite,
     blog: featureBlog,
-    studio: featureStudio,
   },
 
   // Copyright
@@ -134,7 +133,11 @@ export const siteConfig = {
     main: mainNav,
     footer: {
       columns: footerColumns,
-      bottomLinks: [link('Privacy Policy', '/privacy'), link('Security', '/contact')],
+      bottomLinks: [
+        link('Privacy Policy', '/privacy'),
+        link('Cookie Policy', '/cookies'),
+        link('Security', '/contact'),
+      ],
     },
   },
 };

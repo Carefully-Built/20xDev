@@ -1,4 +1,5 @@
-import { groq } from 'next-sanity';
+/** Tags a query for editor highlighting; the string itself is unchanged. */
+const groq = String.raw;
 
 const postListFields = `
   _id,

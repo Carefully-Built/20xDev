@@ -10,7 +10,7 @@ import type { Category, PostListItem } from '@/types/blog';
 import type { Metadata } from 'next';
 
 import { siteConfig } from '@/config/site';
-import { client } from '@/sanity/lib/client';
+import { fetchContent } from '@/sanity/lib/client';
 import {
   getCategoriesQuery,
   getCategorySlugsQuery,
@@ -24,7 +24,7 @@ interface CategoryPageProps {
 export async function generateStaticParams(): Promise<{ slug: string }[]> {
   if (!siteConfig.features.blog) return [];
   try {
-    const slugs = await client.fetch<string[]>(getCategorySlugsQuery);
+    const slugs = await fetchContent<string[]>(getCategorySlugsQuery, []);
     return slugs.map((slug) => ({ slug }));
   } catch (error) {
     console.error('Failed to fetch category slugs:', error);
@@ -34,13 +34,9 @@ export async function generateStaticParams(): Promise<{ slug: string }[]> {
 
 export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const categories = await client.fetch<Category[]>(
-    getCategoriesQuery,
-    {},
-    {
-      next: { tags: ['categories'] },
-    },
-  );
+  const categories = await fetchContent<Category[]>(getCategoriesQuery, [], {
+    tags: ['categories'],
+  });
   const category = categories.find((c) => c.slug.current === slug);
 
   if (!category) return { title: 'Category Not Found' };
@@ -60,18 +56,11 @@ export default async function CategoryPage({
   const { slug } = await params;
 
   const [posts, categories] = await Promise.all([
-    client.fetch<PostListItem[]>(
-      getPostsByCategoryQuery,
-      { categorySlug: slug },
-      { next: { tags: [`category-${slug}`] } },
-    ),
-    client.fetch<Category[]>(
-      getCategoriesQuery,
-      {},
-      {
-        next: { tags: ['categories'] },
-      },
-    ),
+    fetchContent<PostListItem[]>(getPostsByCategoryQuery, [], {
+      params: { categorySlug: slug },
+      tags: [`category-${slug}`],
+    }),
+    fetchContent<Category[]>(getCategoriesQuery, [], { tags: ['categories'] }),
   ]);
 
   const category = categories.find((c) => c.slug.current === slug);

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'vitest';
 
 import type { DocumentCardItem } from '@carefully-built/saas-kit/files';
 
@@ -11,7 +11,9 @@ import {
 const documents = [
   {
     _id: 'file_a' as Id<'files'>,
-    associations: [{ label: 'Ada Lovelace', value: 'contact:ada' }],
+    associations: [
+      { entityId: 'ada', entityType: 'contact', label: 'Ada Lovelace', value: 'contact:ada' },
+    ],
     fileCount: 1,
     fileName: 'proposal.pdf',
     sourceType: 'manual',
@@ -19,7 +21,9 @@ const documents = [
   },
   {
     _id: 'file_b' as Id<'files'>,
-    associations: [{ label: 'Grace Hopper', value: 'contact:grace' }],
+    associations: [
+      { entityId: 'grace', entityType: 'contact', label: 'Grace Hopper', value: 'contact:grace' },
+    ],
     fileCount: 1,
     fileName: 'invoice.pdf',
     sourceType: 'manual',

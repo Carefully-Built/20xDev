@@ -12,10 +12,7 @@ export function getFileUrl(document: DocumentCardItem<Id<'files'>>): string | nu
 export function mapFileToDocument(file: StoredFile): DocumentCardItem<Id<'files'>> {
   return {
     _id: file._id,
-    associations: file.associations?.map((association) => ({
-      label: association.label,
-      value: association.value,
-    })),
+    associations: file.associations,
     externalUrl: file.url,
     fileCount: 1,
     fileMimeType: file.mimeType,

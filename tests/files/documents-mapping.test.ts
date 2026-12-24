@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'vitest';
 
 import type { DocumentCardItem } from '@carefully-built/saas-kit/files';
 
@@ -27,7 +27,15 @@ describe('documents mapping', () => {
       }),
     ).toEqual({
       _id: 'file_123',
-      associations: [{ label: 'Ada Lovelace', value: 'contact:contact_123' }],
+      associations: [
+        {
+          entityId: 'contact_123',
+          entityType: 'contact',
+          label: 'Ada Lovelace',
+          typeLabel: 'Contact',
+          value: 'contact:contact_123',
+        },
+      ],
       externalUrl: 'https://example.com/proposal.pdf',
       fileCount: 1,
       fileMimeType: 'application/pdf',

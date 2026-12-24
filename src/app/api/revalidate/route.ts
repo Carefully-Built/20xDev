@@ -1,6 +1,6 @@
+import { isValidSignature, SIGNATURE_HEADER_NAME } from '@sanity/webhook';
 import { revalidateTag } from 'next/cache';
 import { type NextRequest, NextResponse } from 'next/server';
-import { parseBody } from 'next-sanity/webhook';
 
 interface WebhookBody {
   _type: string;
@@ -9,14 +9,17 @@ interface WebhookBody {
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
-    const { isValidSignature, body } = await parseBody<WebhookBody>(
-      req,
-      process.env.SANITY_REVALIDATE_SECRET,
-    );
+    const secret = process.env.SANITY_REVALIDATE_SECRET;
+    const signature = req.headers.get(SIGNATURE_HEADER_NAME);
+    const rawBody = await req.text();
 
-    if (!isValidSignature) {
+    // A missing secret is a refusal, never a pass: the route sits outside the
+    // session gate, so the signature is its only protection.
+    if (!secret || !signature || !(await isValidSignature(rawBody, signature, secret))) {
       return new NextResponse('Invalid signature', { status: 401 });
     }
+
+    const body = JSON.parse(rawBody) as Partial<WebhookBody> | null;
 
     if (!body?._type) {
       return new NextResponse('Bad request', { status: 400 });

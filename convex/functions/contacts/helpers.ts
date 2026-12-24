@@ -1,4 +1,4 @@
-import { getActiveOrgRecord, type ConvexCrudCtx } from '@carefully-built/saas-kit/convex-crud';
+import { getActiveOrgRecord } from '@carefully-built/saas-kit/convex-crud';
 
 import type { Doc } from '../../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../../_generated/server';
@@ -9,7 +9,7 @@ export async function getScopedContact(
   organizationId: string,
 ): Promise<Doc<'contacts'>> {
   return getActiveOrgRecord<Doc<'contacts'>>(
-    ctx as ConvexCrudCtx,
+    ctx,
     id,
     organizationId,
     'Contact not found',

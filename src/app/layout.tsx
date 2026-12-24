@@ -1,4 +1,3 @@
-import { AppTopLoader } from '@carefully-built/saas-kit/app-shell';
 import { GeistMono } from 'geist/font/mono';
 import { GeistSans } from 'geist/font/sans';
 import { GTProvider } from 'gt-next';
@@ -54,19 +53,6 @@ const removeJamIframeBeforeHydration = `
 })();
 `;
 
-const applyThemeBeforeHydration = `
-(() => {
-  const storageKey = 'theme';
-  const root = document.documentElement;
-  const storedTheme = localStorage.getItem(storageKey);
-  const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-  const shouldUseDark = storedTheme === 'dark' || ((!storedTheme || storedTheme === 'system') && systemDark);
-
-  root.classList.toggle('dark', shouldUseDark);
-  root.style.colorScheme = shouldUseDark ? 'dark' : 'light';
-})();
-`;
-
 const RootLayout = async ({ children }: RootLayoutProps): Promise<React.ReactElement> => {
   // Resolve the request locale (cookie → Accept-Language → default 'en', via the
   // gt-next middleware) so <html lang> and the GTProvider match the user's
@@ -80,9 +66,6 @@ const RootLayout = async ({ children }: RootLayoutProps): Promise<React.ReactEle
     suppressHydrationWarning
   >
     <head>
-      <Script id="apply-theme-before-hydration" strategy="beforeInteractive">
-        {applyThemeBeforeHydration}
-      </Script>
       <Script id="remove-jam-iframe-before-hydration" strategy="beforeInteractive">
         {removeJamIframeBeforeHydration}
       </Script>
@@ -90,7 +73,6 @@ const RootLayout = async ({ children }: RootLayoutProps): Promise<React.ReactEle
     <body className="bg-background min-h-screen font-sans antialiased">
       <GTProvider>
         <Providers>
-          <AppTopLoader />
           <TooltipProvider>{children}</TooltipProvider>
           <Toaster position="bottom-right" richColors />
         </Providers>
