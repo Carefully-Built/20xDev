@@ -2,11 +2,13 @@ import { sealData, unsealData } from 'iron-session';
 import { decodeJwt } from 'jose';
 import { cookies } from 'next/headers';
 
+import { isSessionActive } from './session-activity';
 import { WORKOS_CLIENT_ID, WORKOS_COOKIE_PASSWORD, WORKOS_REDIRECT_URI, workos } from './workos';
 
 import type { User } from '@workos-inc/node';
 
 interface AccessToken {
+  exp?: number;
   sid?: string;
   org_id?: string;
   role?: string;
@@ -108,7 +110,7 @@ export async function createSession(
   });
 }
 
-export async function getSession(): Promise<SessionData | null> {
+async function readSession(): Promise<SessionData | null> {
   if (!hasWorkOSEnv()) {
     console.warn('WorkOS env incomplete - returning null session');
     return null;
@@ -135,8 +137,26 @@ export async function getSession(): Promise<SessionData | null> {
   }
 }
 
+/**
+ * The signed-in session. The cookie outlives a logout if it was copied, so once
+ * its access token has expired WorkOS decides whether the session still exists.
+ */
+export async function getSession(): Promise<SessionData | null> {
+  const session = await readSession();
+
+  if (!session) {
+    return null;
+  }
+
+  const { exp = 0 } = decodeJwt<AccessToken>(session.accessToken);
+  const isTrusted =
+    exp * 1000 > Date.now() || (await isSessionActive(session.user.id, session.sessionId));
+
+  return isTrusted ? session : null;
+}
+
 export async function refreshSession(organizationId?: string): Promise<SessionData | null> {
-  const session = await getSession();
+  const session = await readSession();
 
   if (!session?.refreshToken) {
     return session;
@@ -211,8 +231,18 @@ export async function clearPendingOrganizationSelection(): Promise<void> {
   cookieStore.delete(PENDING_ORG_SELECTION_COOKIE_NAME);
 }
 
+/** Ends the session here and in WorkOS, so that a copied cookie stops working too. */
 export async function deleteSession(): Promise<void> {
+  const session = await readSession();
   const cookieStore = await cookies();
   cookieStore.delete(SESSION_COOKIE_NAME);
   cookieStore.delete(PENDING_ORG_SELECTION_COOKIE_NAME);
+
+  if (session?.sessionId) {
+    try {
+      await workos.userManagement.revokeSession({ sessionId: session.sessionId });
+    } catch (error) {
+      console.error('Could not revoke the WorkOS session:', error);
+    }
+  }
 }
