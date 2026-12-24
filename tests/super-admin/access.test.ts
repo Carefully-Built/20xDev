@@ -12,19 +12,19 @@ describe('super admin access', () => {
   });
 
   test('normalizes comma-separated allowed emails', () => {
-    expect(getSuperAdminAllowedEmails(' DodiAlessandro3@gmail.com, , admin@example.com ')).toEqual([
-      'dodialessandro3@gmail.com',
+    expect(getSuperAdminAllowedEmails(' Owner@Example.com, , admin@example.com ')).toEqual([
+      'owner@example.com',
       'admin@example.com',
     ]);
   });
 
   test('allows only emails present in the allowlist', () => {
     expect(
-      isSuperAdminEmailAllowed('DodiAlessandro3@gmail.com', ' dodialessandro3@gmail.com ')
+      isSuperAdminEmailAllowed('Owner@Example.com', ' owner@example.com ')
     ).toBe(true);
-    expect(isSuperAdminEmailAllowed('someone@example.com', 'dodialessandro3@gmail.com')).toBe(
+    expect(isSuperAdminEmailAllowed('someone@example.com', 'owner@example.com')).toBe(
       false
     );
-    expect(isSuperAdminEmailAllowed(undefined, 'dodialessandro3@gmail.com')).toBe(false);
+    expect(isSuperAdminEmailAllowed(undefined, 'owner@example.com')).toBe(false);
   });
 });
