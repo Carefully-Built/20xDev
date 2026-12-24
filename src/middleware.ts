@@ -83,10 +83,10 @@ export async function middleware(request: NextRequest): Promise<Response> {
 }
 
 export const config = {
-  // Everything except Next.js internals and static assets. The extensions are
-  // listed so that a dot in a route segment does not skip the gate.
+  // Everything except Next.js internals, the asset folders of public/ and static
+  // extensions. Both are listed so that a dot in a route does not skip the gate.
   // The value must stay a plain literal: Next.js reads it at build time.
   matcher: [
-    '/((?!_next/|.*\\.(?:avif|css|gif|ico|jpe?g|js|map|png|svg|txt|webmanifest|webp|woff2?|xml)$).*)',
+    '/((?!_next/|images/|logos/|brand/|\\.well-known/|.*\\.(?:avif|css|gif|ico|jpe?g|js|map|png|svg|txt|webmanifest|webp|woff2?|xml)$).*)',
   ],
 };

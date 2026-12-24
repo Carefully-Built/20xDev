@@ -1,3 +1,6 @@
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
+
 import { sealData } from 'iron-session';
 import { NextRequest } from 'next/server';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -92,17 +95,33 @@ describe('middleware', () => {
 describe('matcher', () => {
   const pattern = new RegExp(`^${config.matcher[0] ?? ''}$`);
 
-  test.each(['/', '/dashboard', '/api/organizations', '/dashboard/contacts/a.b'])(
-    'covers %s',
-    (path) => {
-      expect(pattern.test(path)).toBe(true);
-    },
-  );
+  test('skips every file in public/', () => {
+    const root = path.resolve(import.meta.dirname, '../../public');
+    const files = readdirSync(root, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => `/${path.relative(root, path.join(entry.parentPath, entry.name))}`);
 
-  test.each(['/_next/static/chunk.js', '/images/banner.png', '/favicon.ico'])(
-    'skips %s',
-    (path) => {
-      expect(pattern.test(path)).toBe(false);
-    },
-  );
+    expect(files).toContain('/images/website/lottie/blog.json');
+    expect(files.filter((file) => pattern.test(file))).toEqual([]);
+  });
+
+  test.each([
+    '/',
+    '/dashboard',
+    '/api/organizations',
+    '/dashboard/contacts/a.b',
+    '/dashboard/export.json',
+    '/imagesx',
+  ])('covers %s', (path) => {
+    expect(pattern.test(path)).toBe(true);
+  });
+
+  test.each([
+    '/_next/static/chunk.js',
+    '/images/banner.png',
+    '/favicon.ico',
+    '/.well-known/security',
+  ])('skips %s', (path) => {
+    expect(pattern.test(path)).toBe(false);
+  });
 });
