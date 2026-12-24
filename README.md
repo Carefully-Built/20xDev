@@ -351,6 +351,7 @@ Notes:
 
 - **Routes are private by default.** `src/middleware.ts` lists the public paths; anything else needs a session. Pages redirect to `/login` and API routes answer 401. Add a new public page or a self-authenticated endpoint (a webhook, for example) to `PUBLIC_PREFIXES`.
 - **Convex functions check the caller's organization** with `requireOrganizationUser` or `getOrganizationUser` from `convex/lib/organization_user.ts`.
+- **New accounts start unverified.** Sign-up never passes `emailVerified: true`. WorkOS emails a 6-digit code, and `/verify-email` finishes the sign-in; the pending token stays in a sealed, httpOnly cookie for ten minutes. A new code can be requested once a minute. `createSession` refuses an unverified user. Keep the "Email verification" emails on in WorkOS, or send the code yourself.
 - **User rows are written by the server only:** by the WorkOS webhook and by the sign-in sync, which is signed with `WORKOS_API_KEY`. Set the same key on the app and on the Convex deployment.
 
 ## Project Structure
