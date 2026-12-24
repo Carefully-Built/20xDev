@@ -1,5 +1,9 @@
 import { api } from '@convex/_generated/api';
-import { signServerPayload, SYNC_USER_PURPOSE } from '@convex/lib/server_proof';
+import {
+  MANAGE_ORGANIZATION_PURPOSE,
+  signServerPayload,
+  SYNC_USER_PURPOSE,
+} from '@convex/lib/server_proof';
 import { ConvexHttpClient } from 'convex/browser';
 
 import type { Id } from '@convex/_generated/dataModel';
@@ -19,7 +23,7 @@ interface SyncUserParams {
 async function syncConvexUser(
   user: SyncUserParams,
   organizationId?: string,
-  isOrganizationAdmin?: boolean,
+  isOrganizationCreator?: boolean,
 ): Promise<Id<'users'> | null> {
   const secret = process.env.WORKOS_API_KEY;
   if (!convexServer || !secret) {
@@ -34,7 +38,7 @@ async function syncConvexUser(
     lastName: user.lastName ?? undefined,
     imageUrl: user.profilePictureUrl ?? undefined,
     organizationId,
-    isOrganizationAdmin,
+    isOrganizationCreator,
   };
 
   return convexServer.action(api.functions.users.actions.syncFromServer, {
@@ -46,11 +50,28 @@ async function syncConvexUser(
 export async function syncWorkOSUserToConvex(
   user: SyncUserParams,
   organizationId?: string,
-  isOrganizationAdmin?: boolean,
+  isOrganizationCreator?: boolean,
 ): Promise<Id<'users'> | null> {
   const syncedUser = await syncConvexUser(user);
   if (!organizationId) {
     return syncedUser;
   }
-  return syncConvexUser(user, organizationId, isOrganizationAdmin);
+  return syncConvexUser(user, organizationId, isOrganizationCreator);
+}
+
+/** Reads the app's own role, never the WorkOS one. False when it cannot be read. */
+export async function canManageOrganization(
+  userId: string,
+  organizationId: string,
+): Promise<boolean> {
+  const secret = process.env.WORKOS_API_KEY;
+  if (!convexServer || !secret) {
+    return false;
+  }
+
+  const subject = { organizationId, userId };
+  return convexServer.action(api.functions.organizations.actions.canManageFromServer, {
+    subject,
+    proof: await signServerPayload(secret, MANAGE_ORGANIZATION_PURPOSE, subject),
+  });
 }

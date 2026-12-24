@@ -18,6 +18,7 @@ export const usersTable = defineTable({
 
   // Organization
   organizationId: v.optional(v.string()), // WorkOS organization ID
+  // The app's own role in that organization. Not the WorkOS membership role.
   role: v.union(v.literal('admin'), v.literal('member'), v.literal('viewer')),
   integrationPreferences: v.optional(
     v.object({
@@ -59,8 +60,8 @@ export const integrationPreferencesValidator = v.object({
 });
 
 /**
- * Identity fields a sync may write. The app's `admin` role follows the admin
- * membership of the organization; without the flag the stored role is kept.
+ * Identity fields a sync may write. The role is not one of them: it belongs to
+ * the app. `isOrganizationCreator` makes the creator the first admin, once.
  */
 export const syncedUserValidator = v.object({
   workosId: v.string(),
@@ -69,5 +70,5 @@ export const syncedUserValidator = v.object({
   lastName: v.optional(v.string()),
   imageUrl: v.optional(v.string()),
   organizationId: v.optional(v.string()),
-  isOrganizationAdmin: v.optional(v.boolean()),
+  isOrganizationCreator: v.optional(v.boolean()),
 });

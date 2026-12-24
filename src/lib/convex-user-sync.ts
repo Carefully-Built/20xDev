@@ -15,10 +15,10 @@ interface SyncableWorkOSUser {
 export async function syncAuthenticatedUser(
   user: SyncableWorkOSUser,
   organizationId?: string | null,
-  isOrganizationAdmin?: boolean,
+  isOrganizationCreator?: boolean,
 ): Promise<void> {
   try {
-    await syncWorkOSUserToConvex(user, organizationId ?? undefined, isOrganizationAdmin);
+    await syncWorkOSUserToConvex(user, organizationId ?? undefined, isOrganizationCreator);
   } catch (error) {
     console.error('Error syncing authenticated user:', error);
   }

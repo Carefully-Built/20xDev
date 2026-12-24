@@ -7,5 +7,6 @@
  * @module convex/functions/organizations
  */
 
+export * from './actions';
 export * from './queries';
 export * from './mutations';

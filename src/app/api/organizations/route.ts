@@ -3,7 +3,11 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 import { syncAuthenticatedUser } from '@/lib/convex-user-sync';
-import { getActiveOrganizationId, listUserOrganizations } from '@/lib/organization-memberships';
+import {
+  CREATOR_METADATA_KEY,
+  getActiveOrganizationId,
+  listUserOrganizations,
+} from '@/lib/organization-memberships';
 import { getSession, refreshSession } from '@/lib/session';
 import { workos } from '@/lib/workos';
 
@@ -28,6 +32,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     const org = await workos.organizations.createOrganization({
       name: name.trim(),
+      metadata: { [CREATOR_METADATA_KEY]: session.user.id },
     });
 
     await workos.userManagement.createOrganizationMembership({

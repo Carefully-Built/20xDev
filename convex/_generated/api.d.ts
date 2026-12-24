@@ -31,6 +31,7 @@ import type * as functions_notifications_helpers from "../functions/notification
 import type * as functions_notifications_index from "../functions/notifications/index.js";
 import type * as functions_notifications_mutations from "../functions/notifications/mutations.js";
 import type * as functions_notifications_queries from "../functions/notifications/queries.js";
+import type * as functions_organizations_actions from "../functions/organizations/actions.js";
 import type * as functions_organizations_index from "../functions/organizations/index.js";
 import type * as functions_organizations_mutations from "../functions/organizations/mutations.js";
 import type * as functions_organizations_queries from "../functions/organizations/queries.js";
@@ -39,6 +40,7 @@ import type * as functions_users_index from "../functions/users/index.js";
 import type * as functions_users_mutations from "../functions/users/mutations.js";
 import type * as functions_users_queries from "../functions/users/queries.js";
 import type * as http from "../http.js";
+import type * as lib_organization_environment from "../lib/organization_environment.js";
 import type * as lib_organization_user from "../lib/organization_user.js";
 import type * as lib_server_proof from "../lib/server_proof.js";
 import type * as lib_uploads from "../lib/uploads.js";
@@ -83,6 +85,7 @@ declare const fullApi: ApiFromModules<{
   "functions/notifications/index": typeof functions_notifications_index;
   "functions/notifications/mutations": typeof functions_notifications_mutations;
   "functions/notifications/queries": typeof functions_notifications_queries;
+  "functions/organizations/actions": typeof functions_organizations_actions;
   "functions/organizations/index": typeof functions_organizations_index;
   "functions/organizations/mutations": typeof functions_organizations_mutations;
   "functions/organizations/queries": typeof functions_organizations_queries;
@@ -91,6 +94,7 @@ declare const fullApi: ApiFromModules<{
   "functions/users/mutations": typeof functions_users_mutations;
   "functions/users/queries": typeof functions_users_queries;
   http: typeof http;
+  "lib/organization_environment": typeof lib_organization_environment;
   "lib/organization_user": typeof lib_organization_user;
   "lib/server_proof": typeof lib_server_proof;
   "lib/uploads": typeof lib_uploads;

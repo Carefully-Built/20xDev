@@ -4,7 +4,6 @@ import { DashboardShell } from './_components/dashboard-shell';
 
 import { syncAuthenticatedUser } from '@/lib/convex-user-sync';
 import { getActiveOrganizationId, listUserOrganizations } from '@/lib/organization-memberships';
-import { isOrganizationAdmin } from '@/lib/organization-role';
 import { getSession } from '@/lib/session';
 import { isSuperAdminEmailAllowed } from '@/lib/super-admin-access';
 import { ConvexClientProvider, OrganizationProvider, UserProvider } from '@/providers';
@@ -24,15 +23,22 @@ export default async function DashboardLayout({
     redirect('/login');
   }
 
-  const organizations = await listUserOrganizations(session.user.id).catch((error: unknown) => {
+  const memberships = await listUserOrganizations(session.user.id).catch((error: unknown) => {
     console.error('Error loading organizations:', error);
-    return [];
+    return null;
   });
+
+  // Only when WorkOS answered: an outage must not ask for a second organization.
+  if (memberships?.length === 0) {
+    redirect('/onboarding');
+  }
+
+  const organizations = memberships ?? [];
   const organizationId = getActiveOrganizationId(organizations, session.organizationId);
 
-  const role = organizations.find(({ id }) => id === organizationId)?.role;
+  const isCreator = organizations.find(({ id }) => id === organizationId)?.isCreator;
 
-  await syncAuthenticatedUser(session.user, organizationId, isOrganizationAdmin(role));
+  await syncAuthenticatedUser(session.user, organizationId, isCreator);
 
   const name =
     `${session.user.firstName ?? ''} ${session.user.lastName ?? ''}`.trim() || session.user.email;

@@ -3,7 +3,11 @@ import { convexTest, type TestConvex } from 'convex-test';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { api, internal } from '@convex/_generated/api';
-import { signServerPayload, SYNC_USER_PURPOSE } from '@convex/lib/server_proof';
+import {
+  MANAGE_ORGANIZATION_PURPOSE,
+  signServerPayload,
+  SYNC_USER_PURPOSE,
+} from '@convex/lib/server_proof';
 import schema from '@convex/schema';
 
 import type { Id } from '@convex/_generated/dataModel';
@@ -81,28 +85,93 @@ describe('sign-in sync', () => {
     await expect(t.action(syncFromServer, { user, proof })).rejects.toThrow('Unauthorized');
   });
 
-  test('the admin role follows the signed flag, and nothing else', async () => {
-    const roleAfter = async (current: 'member' | 'viewer' | 'admin', flag?: boolean) => {
-      await t.run(async (ctx) => ctx.db.patch(userA, { role: current }));
-      const payload = { ...user, isOrganizationAdmin: flag };
-      const proof = await signServerPayload(secret, SYNC_USER_PURPOSE, payload);
-      await t.action(syncFromServer, { user: payload, proof });
-      return t.run(async (ctx) => (await ctx.db.get(userA))?.role);
-    };
-    expect(await roleAfter('member', true)).toBe('admin');
-    expect(await roleAfter('admin', false)).toBe('member');
-    expect(await roleAfter('viewer', false)).toBe('viewer');
-
-    const proof = await signServerPayload(secret, SYNC_USER_PURPOSE, user);
-    await expect(
-      t.action(syncFromServer, { user: { ...user, isOrganizationAdmin: true }, proof }),
-    ).rejects.toThrow('Unauthorized');
-  });
-
   test('keeps the role of an existing row', async () => {
     await t.run(async (ctx) => ctx.db.patch(userA, { role: 'admin' }));
     await t.mutation(internal.functions.users.mutations.syncFromWorkOS, user);
     expect(await t.run(async (ctx) => (await ctx.db.get(userA))?.role)).toBe('admin');
+  });
+});
+
+describe('roles in the app', () => {
+  const { setRole, syncFromWorkOS } = internal.functions.users.mutations;
+  const { canManageFromServer } = api.functions.organizations.actions;
+  const { canManage } = api.functions.organizations.queries;
+  const created = { ...user, organizationId: 'org_new', isOrganizationCreator: true };
+  const roleOf = async (id: Id<'users'>) => t.run(async (ctx) => (await ctx.db.get(id))?.role);
+
+  test('the creator is the first admin and everyone else a member', async () => {
+    const creator = await t.mutation(syncFromWorkOS, created);
+    const invited = await t.mutation(syncFromWorkOS, {
+      ...user,
+      workosId: 'user_c',
+      organizationId: 'org_new',
+    });
+
+    expect(await roleOf(creator)).toBe('admin');
+    expect(await roleOf(invited)).toBe('member');
+  });
+
+  test('a creator whose first sync was lost still becomes admin', async () => {
+    const id = await t.mutation(syncFromWorkOS, { ...user, organizationId: 'org_new' });
+    expect(await roleOf(id)).toBe('member');
+
+    await t.mutation(syncFromWorkOS, created);
+    expect(await roleOf(id)).toBe('admin');
+  });
+
+  test('no sync undoes a role given later, for the creator or anyone else', async () => {
+    const creator = await t.mutation(syncFromWorkOS, created);
+    await t.mutation(setRole, { workosId: 'user_a', organizationId: 'org_new', role: 'member' });
+    await t.mutation(setRole, { workosId: 'user_b', organizationId: 'org_b', role: 'admin' });
+
+    await t.mutation(syncFromWorkOS, created);
+    await t.mutation(syncFromWorkOS, {
+      workosId: 'user_b',
+      email: 'b@example.com',
+      organizationId: 'org_b',
+    });
+
+    expect(await roleOf(creator)).toBe('member');
+    expect(await roleOf(userB)).toBe('admin');
+  });
+
+  test('a second person cannot become admin by claiming to be the creator', async () => {
+    await t.mutation(syncFromWorkOS, created);
+    const id = await t.mutation(syncFromWorkOS, { ...created, workosId: 'user_c' });
+    expect(await roleOf(id)).toBe('member');
+  });
+
+  test('the creator flag must be signed', async () => {
+    const proof = await signServerPayload(secret, SYNC_USER_PURPOSE, user);
+    await expect(
+      t.action(api.functions.users.actions.syncFromServer, {
+        user: { ...user, isOrganizationCreator: true },
+        proof,
+      }),
+    ).rejects.toThrow('Unauthorized');
+  });
+
+  test('the role in the app decides, whatever the WorkOS role in the token says', async () => {
+    const browser = (role: string) => t.withIdentity({ subject: 'user_a', org_id: 'org_a', role });
+
+    expect(await browser('admin').query(canManage, { workosId: 'org_a' })).toBe(false);
+    await t.mutation(setRole, { workosId: 'user_a', organizationId: 'org_a', role: 'admin' });
+    expect(await browser('member').query(canManage, { workosId: 'org_a' })).toBe(true);
+    expect(await browser('admin').query(canManage, { workosId: 'org_b' })).toBe(false);
+    expect(await t.query(canManage, { workosId: 'org_a' })).toBe(false);
+  });
+
+  test('the server gets the same answer, with a proof for this question only', async () => {
+    await t.run(async (ctx) => ctx.db.patch(userA, { role: 'admin' }));
+    const ask = async (organizationId: string, purpose = MANAGE_ORGANIZATION_PURPOSE) => {
+      const subject = { organizationId, userId: 'user_a' };
+      const proof = await signServerPayload(secret, purpose, subject);
+      return t.action(canManageFromServer, { subject, proof });
+    };
+
+    expect(await ask('org_a')).toBe(true);
+    expect(await ask('org_b')).toBe(false);
+    await expect(ask('org_a', SYNC_USER_PURPOSE)).rejects.toThrow('Unauthorized');
   });
 });
 
@@ -342,7 +411,8 @@ describe('organization logo', () => {
       await ctx.db.patch(userA, { role: 'member' });
       return ctx.storage.store(new Blob(['logo']));
     });
-    const member = as('user_a', 'org_a');
+    // The token says WorkOS admin, which must not help.
+    const member = t.withIdentity({ subject: 'user_a', org_id: 'org_a', role: 'admin' });
     await expect(
       member.mutation(mutations.saveLogo, { workosId: 'org_a', storageId }),
     ).rejects.toThrow('Forbidden');

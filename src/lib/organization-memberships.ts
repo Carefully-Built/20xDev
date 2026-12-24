@@ -3,10 +3,19 @@ import { api } from '@convex/_generated/api';
 import { convexServer } from './convex-server';
 import { workos } from './workos';
 
+/**
+ * Kept on the WorkOS organization, so the first admin is still known when the
+ * sync that follows the creation fails.
+ */
+export const CREATOR_METADATA_KEY = 'app_creator_id';
+
 interface OrganizationMembership {
   id: string;
+  /** Created by this user in the app; see `CREATOR_METADATA_KEY`. */
+  isCreator: boolean;
   logoUrl?: string | null;
   name: string;
+  /** The WorkOS membership role. Not a permission in the app. */
   role: string;
 }
 
@@ -39,6 +48,7 @@ export async function listUserOrganizations(userId: string): Promise<Organizatio
 
       return {
         id: organization.id,
+        isCreator: organization.metadata[CREATOR_METADATA_KEY] === userId,
         logoUrl,
         name: organization.name,
         role: membership.role.slug || 'member',

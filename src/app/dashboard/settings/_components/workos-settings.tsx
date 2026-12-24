@@ -10,14 +10,12 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect } from 'react';
 
 import { signOutAction } from '@/app/(auth)/actions';
-import { isOrganizationAdmin } from '@/lib/organization-role';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 
 interface OrganizationInfo {
   readonly id: string;
   readonly name: string;
-  readonly role: string;
 }
 
 interface AccountWidgetsProps {
@@ -96,7 +94,10 @@ export function WorkOSOrganizationSettings({ organization }: AccountWidgetsProps
   const generateUploadUrl = useMutation(api.functions.organizations.mutations.generateUploadUrl);
   const saveLogo = useMutation(api.functions.organizations.mutations.saveLogo);
   const deleteLogo = useMutation(api.functions.organizations.mutations.deleteLogo);
-  const canEditOrganization = isOrganizationAdmin(organization?.role);
+  const canEditOrganization = useQuery(
+    api.functions.organizations.queries.canManage,
+    organization ? { workosId: organization.id } : 'skip',
+  );
 
   const handleOrganizationSave = async ({
     logoFile,
@@ -143,7 +144,7 @@ export function WorkOSOrganizationSettings({ organization }: AccountWidgetsProps
     <div className="space-y-4">
       {organization ? (
         <OrganizationProfileSettings
-          canEdit={canEditOrganization}
+          canEdit={canEditOrganization ?? false}
           logoUrl={orgData?.logoUrl ?? null}
           organization={organization}
           onSave={handleOrganizationSave}

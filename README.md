@@ -183,7 +183,7 @@ The requested implementation is Resend through the official Convex Resend compon
 ### Onboarding and activation
 
 - [ ] Set up Onboarda or decide on an in-house onboarding alternative
-- [ ] Create first-run onboarding flow after signup
+- [x] Create first-run onboarding flow after signup
 - [ ] Add checklist for core activation steps
 - [ ] Add organization setup guidance
 - [ ] Add empty states and guided next actions in dashboard
@@ -367,7 +367,9 @@ Each Convex deployment (development and production) needs its own variables. Wit
 - **New accounts start unverified.** Sign-up never passes `emailVerified: true`. WorkOS emails a 6-digit code, and `/verify-email` finishes the sign-in; the pending token stays in a sealed, httpOnly cookie for ten minutes. A new code can be requested once a minute. `createSession` refuses an unverified user. If email verification is off in WorkOS, the app sends the code itself. Keep the verification emails on: without them no code arrives.
 - **Sign-ins that leave the app start at `/api/auth/authorize`.** It ties the request to the browser with a random, single-use state; the callback refuses any other. In WorkOS, set the application's "Initiate login URI" to this URL, so that impersonation and identity-provider logins start here too.
 - **Logging out ends the WorkOS session.** Once its access token has expired, `getSession` asks WorkOS whether the session is still active, so a copied cookie stops working within minutes.
-- **The app's `admin` role follows the organization.** The server sync copies admin membership to `users.role`; check that role with `requireOrganizationAdmin`, not the WorkOS role.
+- **Roles belong to the app, not to WorkOS.** `users.role` holds a person's role in one organization. Whoever creates the organization in the app is its first `admin`; everyone else starts as `member`, and no sync changes a role afterwards. Check permissions with `canManageOrganization` or `requireOrganizationManager` from `convex/lib/organization_user.ts`, never with the WorkOS membership role. An organization created in WorkOS has no creator here: give someone the role with `bunx convex run functions/users/mutations:setRole '{"workosId":"user_…","organizationId":"org_…","role":"admin"}'` after their first visit. The template has no screen for this yet.
+- **Sign-in returns to the page that asked for it.** Link to `/login?from=<path>` or `/signup?from=<path>`; the path survives the email code, Google and onboarding. `getReturnPath` in `src/lib/return-path.ts` accepts paths on this site only.
+- **A user without an organization goes to `/onboarding`** to create one before the dashboard opens.
 - **A storage id from a client is not proof of ownership.** Call `claimUpload` from `convex/lib/uploads.ts` before saving one, and `deleteUpload` to remove it.
 - **Private notes and activities** are visible to their author; activities also to the assignee and participants.
 - **User rows are written by the server only:** by the WorkOS webhook and by the sign-in sync, which is signed with `WORKOS_API_KEY`. Set the same key on the app and on the Convex deployment.

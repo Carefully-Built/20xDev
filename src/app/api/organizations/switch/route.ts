@@ -4,7 +4,6 @@ import type { NextRequest } from 'next/server';
 
 import { syncAuthenticatedUser } from '@/lib/convex-user-sync';
 import { listUserOrganizations } from '@/lib/organization-memberships';
-import { isOrganizationAdmin } from '@/lib/organization-role';
 import { getSession, refreshSession } from '@/lib/session';
 import { workos } from '@/lib/workos';
 
@@ -52,7 +51,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     await syncAuthenticatedUser(
       session.user,
       organizationId,
-      isOrganizationAdmin(membership.role),
+      membership.isCreator,
     );
 
     return NextResponse.json({ success: true, organizationId });

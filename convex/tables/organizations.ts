@@ -29,6 +29,9 @@ export const organizationsTable = defineTable({
   workosClientId: v.optional(v.string()),
   appSlug: v.optional(v.string()),
 
+  // WorkOS ID of the user who created the organization in this app. Set once.
+  createdBy: v.optional(v.string()),
+
   // Logo stored in Convex file storage
   logoId: v.optional(v.id('_storage')),
 

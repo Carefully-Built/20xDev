@@ -1,6 +1,8 @@
 import type { Id, Doc } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';
 
+import { assertOurEnvironment, assertRowBelongsToUs } from './organization_environment';
+
 export interface SyncedWorkOSUser {
   workosId: string;
   email: string;
@@ -9,17 +11,40 @@ export interface SyncedWorkOSUser {
   imageUrl?: string | null;
 }
 
-type UserRole = Doc<'users'>['role'];
+/**
+ * Records who created the organization. True only the first time, so a creator
+ * who is given another role later does not get `admin` back on the next sync.
+ */
+async function recordCreator(
+  ctx: MutationCtx,
+  organizationId: string,
+  createdBy: string,
+): Promise<boolean> {
+  const environment = assertOurEnvironment();
+  const updatedAt = Date.now();
+  const organization = await ctx.db
+    .query('organizations')
+    .withIndex('by_workos_id', (query) => query.eq('workosId', organizationId))
+    .unique();
 
-/** Only `admin` follows the organization; other roles belong to the app. */
-function resolveRole(current: UserRole | undefined, isOrganizationAdmin?: boolean): UserRole {
-  if (isOrganizationAdmin) {
-    return 'admin';
+  if (organization) {
+    assertRowBelongsToUs(organization, environment, 'mutate', organizationId);
+    if (organization.createdBy) {
+      return false;
+    }
+    await ctx.db.patch(organization._id, { createdBy, updatedAt });
+    return true;
   }
-  if (isOrganizationAdmin === false && current === 'admin') {
-    return 'member';
-  }
-  return current ?? 'member';
+
+  await ctx.db.insert('organizations', {
+    workosId: organizationId,
+    workosClientId: environment.clientId,
+    ...(environment.appSlug ? { appSlug: environment.appSlug } : {}),
+    createdBy,
+    createdAt: updatedAt,
+    updatedAt,
+  });
+  return true;
 }
 
 function getUserName(user: SyncedWorkOSUser): string | undefined {
@@ -50,7 +75,7 @@ export async function upsertUserRecord(
   ctx: MutationCtx,
   user: SyncedWorkOSUser,
   organizationId?: string,
-  isOrganizationAdmin?: boolean,
+  isOrganizationCreator?: boolean,
 ): Promise<Id<'users'>> {
   const existing = organizationId
     ? await ctx.db
@@ -61,11 +86,16 @@ export async function upsertUserRecord(
       .unique()
     : await getBaseUserRecord(ctx, user.workosId);
 
+  const isNewCreator =
+    organizationId !== undefined &&
+    isOrganizationCreator === true &&
+    (await recordCreator(ctx, organizationId, user.workosId));
+
   const updatedAt = Date.now();
   const record = {
     ...getSyncedUserFields(user),
     organizationId,
-    role: resolveRole(existing?.role, isOrganizationAdmin),
+    role: isNewCreator ? 'admin' : (existing?.role ?? 'member'),
     updatedAt,
   };
 

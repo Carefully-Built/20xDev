@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 
 import type { NextRequest } from 'next/server';
 
+import { canManageOrganization } from '@/lib/convex-server';
 import { listUserOrganizations } from '@/lib/organization-memberships';
-import { isOrganizationAdmin } from '@/lib/organization-role';
 import { getSession } from '@/lib/session';
 import { workos } from '@/lib/workos';
 
@@ -15,11 +15,14 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
-async function canManageOrganization(userId: string, organizationId: string): Promise<boolean> {
+/** A current member whose role in the app allows it. The WorkOS role does not count. */
+async function mayChange(userId: string, organizationId: string): Promise<boolean> {
   const organizations = await listUserOrganizations(userId);
-  const organization = organizations.find((item) => item.id === organizationId);
 
-  return isOrganizationAdmin(organization?.role);
+  return (
+    organizations.some(({ id }) => id === organizationId) &&
+    (await canManageOrganization(userId, organizationId))
+  );
 }
 
 export async function PATCH(request: NextRequest, { params }: RouteParams): Promise<NextResponse> {
@@ -32,7 +35,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams): Prom
     const { id } = await params;
     const body = (await request.json()) as Partial<UpdateOrgBody>;
 
-    if (!(await canManageOrganization(session.user.id, id))) {
+    if (!(await mayChange(session.user.id, id))) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -61,7 +64,7 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams): Pr
 
     const { id } = await params;
 
-    if (!(await canManageOrganization(session.user.id, id))) {
+    if (!(await mayChange(session.user.id, id))) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 

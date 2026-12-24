@@ -10,6 +10,7 @@ const PROOF_TTL_MS = 60_000;
 
 /** Part of the signed message, so a proof for one call cannot be replayed on another. */
 export const SYNC_USER_PURPOSE = 'users.syncFromServer';
+export const MANAGE_ORGANIZATION_PURPOSE = 'organizations.canManageFromServer';
 
 export interface ServerProof {
   readonly expiresAt: number;

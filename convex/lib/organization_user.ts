@@ -40,13 +40,23 @@ export async function requireOrganizationUser(
   return user;
 }
 
-/** Like `requireOrganizationUser`, for changes only the app's `admin` role may make. */
-export async function requireOrganizationAdmin(
+/**
+ * Whether this user may change the organization itself: its name, its logo, or
+ * whether it exists. The role is the app's own, stored on the user's row for
+ * that organization. Never use the WorkOS membership role here: it says who
+ * administers the WorkOS organization, not what the person may do in the app.
+ */
+export function canManageOrganization(user: Pick<Doc<'users'>, 'role'> | null): boolean {
+  return user?.role === 'admin';
+}
+
+/** Like `requireOrganizationUser`, for changes to the organization itself. */
+export async function requireOrganizationManager(
   ctx: OrganizationCtx,
   organizationId: string
 ): Promise<Doc<'users'>> {
   const user = await requireOrganizationUser(ctx, organizationId);
-  if (user.role !== 'admin') {
+  if (!canManageOrganization(user)) {
     throw new Error('Forbidden');
   }
   return user;

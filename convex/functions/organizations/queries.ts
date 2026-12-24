@@ -1,6 +1,7 @@
 import { v } from 'convex/values';
 
-import { query } from '../../_generated/server';
+import { internalQuery, query } from '../../_generated/server';
+import { canManageOrganization, getOrganizationUser } from '../../lib/organization_user';
 
 // ============================================================
 // GET ORGANIZATION BY WORKOS ID
@@ -29,4 +30,25 @@ export const getByWorkosId = query({
 
     return { workosId: org.workosId, logoUrl };
   },
+});
+
+/** Whether the signed-in user may change this organization. */
+export const canManage = query({
+  args: { workosId: v.string() },
+  handler: async (ctx, args) =>
+    canManageOrganization(await getOrganizationUser(ctx, args.workosId)),
+});
+
+/** The same answer for a user the server names; see `canManageFromServer`. */
+export const canUserManage = internalQuery({
+  args: { organizationId: v.string(), userId: v.string() },
+  handler: async (ctx, { organizationId, userId }) =>
+    canManageOrganization(
+      await ctx.db
+        .query('users')
+        .withIndex('by_workos_id_and_organization', (q) =>
+          q.eq('workosId', userId).eq('organizationId', organizationId),
+        )
+        .unique(),
+    ),
 });
