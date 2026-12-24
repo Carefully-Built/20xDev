@@ -35,18 +35,17 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'cdn.sanity.io',
       },
-      {
-        protocol: 'https',
-        hostname: 'images.seeklogo.com',
-      },
     ],
   },
 };
 
-// gt-next's withGTConfig force-enables Next's experimental `rootParams` on
-// versions where it's experimental (Next 16.x). Disable it: not needed without a
-// [locale] segment, and the experimental static-gen path is a build hazard.
+// gt-next's withGTConfig sets the experimental `rootParams` flag, which this app
+// does not use (no [locale] segment) and which Next no longer accepts.
 const gtConfig = withGTConfig(nextConfig);
-gtConfig.experimental = { ...gtConfig.experimental, rootParams: false };
+if (gtConfig.experimental) {
+  gtConfig.experimental = Object.fromEntries(
+    Object.entries(gtConfig.experimental).filter(([flag]) => flag !== 'rootParams'),
+  );
+}
 
 export default gtConfig;
