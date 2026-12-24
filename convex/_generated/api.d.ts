@@ -40,7 +40,6 @@ import type * as functions_users_index from "../functions/users/index.js";
 import type * as functions_users_mutations from "../functions/users/mutations.js";
 import type * as functions_users_queries from "../functions/users/queries.js";
 import type * as http from "../http.js";
-import type * as lib_organization_environment from "../lib/organization_environment.js";
 import type * as lib_organization_user from "../lib/organization_user.js";
 import type * as lib_server_proof from "../lib/server_proof.js";
 import type * as lib_uploads from "../lib/uploads.js";
@@ -94,7 +93,6 @@ declare const fullApi: ApiFromModules<{
   "functions/users/mutations": typeof functions_users_mutations;
   "functions/users/queries": typeof functions_users_queries;
   http: typeof http;
-  "lib/organization_environment": typeof lib_organization_environment;
   "lib/organization_user": typeof lib_organization_user;
   "lib/server_proof": typeof lib_server_proof;
   "lib/uploads": typeof lib_uploads;
