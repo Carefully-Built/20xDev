@@ -16,9 +16,11 @@ import { launchDeal } from '@/lib/pricing-view';
 const landingFooterBackground = '/images/footer.png';
 const LANDING_FOOTER_SIZE = { width: 1440, height: 642 };
 
+const { github, twitter } = siteConfig.social;
+
 const socialLinks = [
-  { label: 'GitHub', href: siteConfig.social.github, icon: GithubIcon },
-  { label: 'Twitter', href: siteConfig.social.twitter, icon: TwitterIcon },
+  ...(github ? [{ label: 'GitHub', href: github, icon: GithubIcon }] : []),
+  ...(twitter ? [{ label: 'Twitter', href: twitter, icon: TwitterIcon }] : []),
 ];
 
 const landingFooterColumns = [
@@ -39,10 +41,10 @@ const landingFooterColumns = [
     id: 'company',
     title: <T>Company</T>,
     links: [
-      { title: <T>About</T>, href: '/about' },
+      ...(siteConfig.features.marketingSite ? [{ title: <T>About</T>, href: '/about' }] : []),
       { title: <T>Contact</T>, href: '/contact' },
-      { title: <T>GitHub</T>, href: siteConfig.social.github },
-      { title: <T>X / Twitter</T>, href: siteConfig.social.twitter },
+      ...(github ? [{ title: <T>GitHub</T>, href: github }] : []),
+      ...(twitter ? [{ title: <T>X / Twitter</T>, href: twitter }] : []),
     ],
   },
   {

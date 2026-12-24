@@ -25,11 +25,6 @@ function featureLinks(titles: readonly string[]): readonly SiteLink[] {
   return titles.map((title) => link(title, '/#features'));
 }
 
-// Social URLs are env-overridable so a fork rebrands without editing source.
-// Defaults preserve the current 20xdev values when the env vars are unset.
-const socialGithub = process.env.NEXT_PUBLIC_BRAND_GITHUB ?? 'https://github.com/20xdev/20xdev';
-const socialTwitter = process.env.NEXT_PUBLIC_BRAND_TWITTER ?? 'https://twitter.com/20xdev';
-
 // Feature flags — let a fork hide marketing surfaces cleanly. Default ON so
 // 20xdev's own site is unchanged; a fork sets NEXT_PUBLIC_FEATURE_*=0 to disable.
 // When a surface is off, its nav/footer entries are dropped here so there are no
@@ -37,10 +32,19 @@ const socialTwitter = process.env.NEXT_PUBLIC_BRAND_TWITTER ?? 'https://twitter.
 const featureMarketingSite = process.env.NEXT_PUBLIC_FEATURE_MARKETING_SITE !== '0';
 const featureBlog = process.env.NEXT_PUBLIC_FEATURE_BLOG !== '0';
 
+// Social URLs are env-overridable. The defaults are 20xdev's own accounts, so
+// they apply to its marketing site only: elsewhere an unset URL hides the link.
+const socialGithub =
+  process.env.NEXT_PUBLIC_BRAND_GITHUB ??
+  (featureMarketingSite ? 'https://github.com/20xdev/20xdev' : undefined);
+const socialTwitter =
+  process.env.NEXT_PUBLIC_BRAND_TWITTER ??
+  (featureMarketingSite ? 'https://twitter.com/20xdev' : undefined);
+
 const mainNav: readonly SiteLink[] = [
   link('Pricing', '/pricing'),
   ...(featureBlog ? [link('Blog', '/blog')] : []),
-  link('About', '/about'),
+  ...(featureMarketingSite ? [link('About', '/about')] : []),
   link('Contact', '/contact'),
 ];
 
@@ -64,10 +68,10 @@ const footerColumns: readonly FooterColumn[] = [
   {
     title: 'Company',
     links: [
-      link('About', '/about'),
+      ...(featureMarketingSite ? [link('About', '/about')] : []),
       link('Contact', '/contact'),
-      link('GitHub', socialGithub),
-      link('X / Twitter', socialTwitter),
+      ...(socialGithub ? [link('GitHub', socialGithub)] : []),
+      ...(socialTwitter ? [link('X / Twitter', socialTwitter)] : []),
     ],
   },
   {

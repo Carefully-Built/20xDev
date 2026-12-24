@@ -238,7 +238,7 @@ html {
   background: transparent;
 }
 
-.landing-shell {
+html:not(.dark) .landing-shell {
   --background: oklch(0.974 0.012 83.41);
   --foreground: oklch(0.23 0.02 46.21);
   --card: oklch(0.992 0.01 84.12);
@@ -262,10 +262,23 @@ html {
   --landing-muted: #7b7268;
   --landing-accent-soft: rgba(122, 99, 76, 0.1);
   --landing-accent-strong: #6a5648;
+  color-scheme: light;
+}
+
+/* The marketing site forces light mode; without it the shell uses the app's dark theme. */
+.dark .landing-shell {
+  --landing-surface: var(--background);
+  --landing-panel: var(--card);
+  --landing-ink: var(--foreground);
+  --landing-muted: var(--muted-foreground);
+  --landing-accent-soft: var(--accent);
+  --landing-accent-strong: var(--muted-foreground);
+}
+
+.landing-shell {
   min-height: 100vh;
   background-color: var(--landing-surface);
   color: var(--landing-ink);
-  color-scheme: light;
 }
 
 html[data-landing-header-solid='true'] .landing-header {
