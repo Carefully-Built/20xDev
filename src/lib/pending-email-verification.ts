@@ -3,12 +3,15 @@ import { cookies } from 'next/headers';
 
 import { WORKOS_COOKIE_PASSWORD } from './workos';
 
-/** Lives in a sealed httpOnly cookie: the token must never reach a URL or the page. */
+/** Lives in a sealed httpOnly cookie: the tokens must never reach a URL or the page. */
 export interface PendingEmailVerification {
   readonly email: string;
   readonly emailVerificationId?: string;
-  readonly pendingAuthenticationToken: string;
+  /** From WorkOS, when it refused the sign-in until the address is verified. */
+  readonly pendingAuthenticationToken?: string;
   readonly redirectPath: string;
+  /** Held back when WorkOS signed an unverified user in; see `completeSignIn`. */
+  readonly refreshToken?: string;
   readonly sentAt: number;
   readonly userId?: string;
 }
@@ -46,7 +49,9 @@ export async function getPendingEmailVerification(): Promise<PendingEmailVerific
       ttl: TTL_SECONDS,
     });
     // An expired or forged cookie unseals to an empty object.
-    return data.pendingAuthenticationToken ? (data as PendingEmailVerification) : null;
+    return data.pendingAuthenticationToken || data.refreshToken
+      ? (data as PendingEmailVerification)
+      : null;
   } catch {
     return null;
   }

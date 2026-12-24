@@ -19,6 +19,7 @@ interface SyncUserParams {
 async function syncConvexUser(
   user: SyncUserParams,
   organizationId?: string,
+  isOrganizationAdmin?: boolean,
 ): Promise<Id<'users'> | null> {
   const secret = process.env.WORKOS_API_KEY;
   if (!convexServer || !secret) {
@@ -33,6 +34,7 @@ async function syncConvexUser(
     lastName: user.lastName ?? undefined,
     imageUrl: user.profilePictureUrl ?? undefined,
     organizationId,
+    isOrganizationAdmin,
   };
 
   return convexServer.action(api.functions.users.actions.syncFromServer, {
@@ -44,10 +46,11 @@ async function syncConvexUser(
 export async function syncWorkOSUserToConvex(
   user: SyncUserParams,
   organizationId?: string,
+  isOrganizationAdmin?: boolean,
 ): Promise<Id<'users'> | null> {
   const syncedUser = await syncConvexUser(user);
   if (!organizationId) {
     return syncedUser;
   }
-  return syncConvexUser(user, organizationId);
+  return syncConvexUser(user, organizationId, isOrganizationAdmin);
 }

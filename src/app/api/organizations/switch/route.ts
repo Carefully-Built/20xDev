@@ -4,8 +4,9 @@ import type { NextRequest } from 'next/server';
 
 import { syncAuthenticatedUser } from '@/lib/convex-user-sync';
 import { listUserOrganizations } from '@/lib/organization-memberships';
+import { isOrganizationAdmin } from '@/lib/organization-role';
 import { getSession, refreshSession } from '@/lib/session';
-import { workos, WORKOS_CLIENT_ID, WORKOS_REDIRECT_URI } from '@/lib/workos';
+import { workos } from '@/lib/workos';
 
 interface SwitchOrgBody {
   organizationId: string;
@@ -31,11 +32,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }
 
     const organizations = await listUserOrganizations(session.user.id);
-    const hasOrganizationAccess = organizations.some(
-      (organization) => organization.id === organizationId,
-    );
+    const membership = organizations.find((organization) => organization.id === organizationId);
 
-    if (!hasOrganizationAccess) {
+    if (!membership) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -44,19 +43,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const requiresSSO = domains?.some((d) => d.state === 'verified') ?? false;
 
     if (requiresSSO) {
-      const authUrl = workos.userManagement.getAuthorizationUrl({
-        clientId: WORKOS_CLIENT_ID,
-        redirectUri: WORKOS_REDIRECT_URI,
-        organizationId,
-        provider: 'authkit',
-      });
-
-      return NextResponse.json({ redirectUrl: authUrl });
+      const query = new URLSearchParams({ organization_id: organizationId });
+      return NextResponse.json({ redirectUrl: `/api/auth/authorize?${query.toString()}` });
     }
 
     await refreshSession(organizationId);
 
-    await syncAuthenticatedUser(session.user, organizationId);
+    await syncAuthenticatedUser(
+      session.user,
+      organizationId,
+      isOrganizationAdmin(membership.role),
+    );
 
     return NextResponse.json({ success: true, organizationId });
   } catch (err) {

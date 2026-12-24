@@ -1,17 +1,21 @@
 import { GenericServerException, UnprocessableEntityException } from '@workos-inc/node';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
+import { cookieJar, stubWorkOSEnv } from './helpers';
+
 import { signIn, signUp } from '@/app/(auth)/actions';
 import { resendVerificationCode, verifyEmailCode } from '@/app/(auth)/verify-email/actions';
 
-const { cookieJar, userManagement } = vi.hoisted(() => ({
-  cookieJar: new Map<string, { value: string; options?: Record<string, unknown> }>(),
+const { convexAction, userManagement } = vi.hoisted(() => ({
+  convexAction: vi.fn(),
   userManagement: {
+    authenticateWithRefreshToken: vi.fn(),
     authenticateWithEmailVerification: vi.fn(),
     authenticateWithPassword: vi.fn(),
     createUser: vi.fn(),
     getEmailVerification: vi.fn(),
     sendVerificationEmail: vi.fn(),
+    verifyEmail: vi.fn(),
   },
 }));
 
@@ -21,16 +25,8 @@ vi.mock('@/lib/workos', () => ({
   WORKOS_REDIRECT_URI: 'https://app.example.com/api/auth/callback',
   workos: { userManagement },
 }));
-vi.mock('@/lib/convex-user-sync', () => ({ syncAuthenticatedUser: vi.fn() }));
-vi.mock('next/headers', () => ({
-  cookies: () =>
-    Promise.resolve({
-      delete: (name: string) => cookieJar.delete(name),
-      get: (name: string) => cookieJar.get(name),
-      set: (name: string, value: string, options: Record<string, unknown>) =>
-        cookieJar.set(name, { options, value }),
-    }),
-}));
+vi.mock('@/lib/convex-server', () => ({ syncWorkOSUserToConvex: convexAction }));
+vi.mock('next/headers', async () => ({ cookies: (await import('./helpers')).cookies }));
 
 const PENDING = 'pending_email_verification';
 const TOKEN = 'pending-token-123';
@@ -78,9 +74,7 @@ beforeEach(() => {
   cookieJar.clear();
   vi.resetAllMocks();
   vi.useRealTimers();
-  vi.stubEnv('WORKOS_API_KEY', 'test');
-  vi.stubEnv('WORKOS_CLIENT_ID', 'client_test');
-  vi.stubEnv('WORKOS_COOKIE_PASSWORD', 'a-test-password-of-at-least-32-characters');
+  stubWorkOSEnv();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
@@ -110,19 +104,61 @@ describe('sign-up', () => {
     expect(cookie?.value).not.toContain(TOKEN);
     expect(cookie?.options).toMatchObject({ httpOnly: true, maxAge: 600, sameSite: 'lax' });
   });
+});
 
-  test('opens no session for an unverified user even if WorkOS returns tokens', async () => {
+describe('with email verification turned off in WorkOS', () => {
+  const unverified = { ...authenticated, user: { ...authenticated.user, emailVerified: false } };
+
+  async function signUpUnverified(): Promise<unknown> {
     userManagement.createUser.mockResolvedValue({ id: 'user_1' });
-    userManagement.authenticateWithPassword.mockResolvedValue({
-      ...authenticated,
-      user: { ...authenticated.user, emailVerified: false },
-    });
+    userManagement.authenticateWithPassword.mockResolvedValue(unverified);
+    return signUp(credentials());
+  }
 
-    const result = await signUp(credentials());
-
-    expect(result.success).toBe(false);
-    expect(result.error).toContain('Verify your email');
+  test('sign-up sends a code and opens no session', async () => {
+    expect(await signUpUnverified()).toMatchObject({ nextPath: '/verify-email', success: false });
+    expect(userManagement.sendVerificationEmail).toHaveBeenCalledWith({ userId: 'user_1' });
     expect(cookieJar.has('session')).toBe(false);
+    expect(cookieJar.get(PENDING)?.value).not.toContain('refresh');
+  });
+
+  test('the code verifies the address, then the held sign-in continues', async () => {
+    await signUpUnverified();
+    userManagement.verifyEmail.mockResolvedValue({ user: authenticated.user });
+    userManagement.authenticateWithRefreshToken.mockResolvedValue(unverified);
+
+    expect(await verifyEmailCode(form({ code: '123456' }))).toEqual({ nextPath: '/dashboard' });
+    expect(userManagement.verifyEmail).toHaveBeenCalledWith({ code: '123456', userId: 'user_1' });
+    expect(cookieJar.has('session')).toBe(true);
+    expect(cookieJar.has(PENDING)).toBe(false);
+  });
+
+  test('a wrong code opens no session', async () => {
+    await signUpUnverified();
+    userManagement.verifyEmail.mockRejectedValue(refusedCode('wrong'));
+
+    const result = await verifyEmailCode(form({ code: '000000' }));
+
+    expect(result.error).toContain('wrong or has expired');
+    expect(userManagement.authenticateWithRefreshToken).not.toHaveBeenCalled();
+    expect(cookieJar.has('session')).toBe(false);
+  });
+
+  test('goes to the login form when the held sign-in is too old', async () => {
+    await signUpUnverified();
+    userManagement.verifyEmail.mockResolvedValue({ user: authenticated.user });
+    userManagement.authenticateWithRefreshToken.mockRejectedValue(new Error('expired'));
+
+    expect(await verifyEmailCode(form({ code: '123456' }))).toEqual({ nextPath: '/login/email' });
+    expect(cookieJar.has(PENDING)).toBe(false);
+  });
+
+  test('offers a new code at once when the first email could not be sent', async () => {
+    userManagement.sendVerificationEmail.mockRejectedValueOnce(new Error('down'));
+    await signUpUnverified();
+
+    expect(await resendVerificationCode()).toEqual({ retryAfterSeconds: 60 });
+    expect(userManagement.sendVerificationEmail).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -157,6 +193,16 @@ describe('sign-in', () => {
 });
 
 describe('code entry', () => {
+  test('a failed Convex sync does not strand the user after the code is spent', async () => {
+    await startSignUp();
+    userManagement.authenticateWithEmailVerification.mockResolvedValue(authenticated);
+    convexAction.mockRejectedValue(new Error('Unauthorized'));
+
+    expect(await verifyEmailCode(form({ code: '123456' }))).toEqual({ nextPath: '/dashboard' });
+    expect(cookieJar.has('session')).toBe(true);
+    expect(cookieJar.has(PENDING)).toBe(false);
+  });
+
   test('a correct code opens the session and clears the pending step', async () => {
     await startSignUp();
     userManagement.authenticateWithEmailVerification.mockResolvedValue(authenticated);

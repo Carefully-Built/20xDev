@@ -8,9 +8,18 @@ interface SyncableWorkOSUser {
   profilePictureUrl?: string | null;
 }
 
+/**
+ * Copies the user to Convex. A failure is logged and does not stop the sign-in:
+ * the dashboard layout runs the sync again on every visit.
+ */
 export async function syncAuthenticatedUser(
   user: SyncableWorkOSUser,
   organizationId?: string | null,
+  isOrganizationAdmin?: boolean,
 ): Promise<void> {
-  await syncWorkOSUserToConvex(user, organizationId ?? undefined);
+  try {
+    await syncWorkOSUserToConvex(user, organizationId ?? undefined, isOrganizationAdmin);
+  } catch (error) {
+    console.error('Error syncing authenticated user:', error);
+  }
 }

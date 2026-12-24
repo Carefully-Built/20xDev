@@ -1,6 +1,5 @@
 'use server';
 
-import { syncAuthenticatedUser } from '@/lib/convex-user-sync';
 import { startPendingStep } from '@/lib/pending-authentication';
 import {
   clearPendingEmailVerification,
@@ -9,7 +8,7 @@ import {
   getResendDelay,
   type PendingEmailVerification,
 } from '@/lib/pending-email-verification';
-import { createSession } from '@/lib/session';
+import { completeSignIn } from '@/lib/sign-in';
 import { WORKOS_CLIENT_ID, workos } from '@/lib/workos';
 
 interface VerifyEmailResult {
@@ -40,6 +39,41 @@ function describeVerificationError(error: unknown): string {
   return UNAVAILABLE;
 }
 
+/** Verifies the address of a user whose sign-in was held back, then finishes it. */
+async function verifyHeldSignIn(
+  { redirectPath, refreshToken = '', userId = '' }: PendingEmailVerification,
+  code: string,
+): Promise<string> {
+  const { user } = await workos.userManagement.verifyEmail({ code, userId });
+
+  try {
+    const authentication = await workos.userManagement.authenticateWithRefreshToken({
+      clientId: WORKOS_CLIENT_ID,
+      refreshToken,
+    });
+    return await completeSignIn({ ...authentication, user }, redirectPath);
+  } catch (error) {
+    // The code is spent and the address is verified, so a normal sign-in works.
+    console.error('Sign-in after verification failed:', error);
+    await clearPendingEmailVerification();
+    return '/login/email';
+  }
+}
+
+/** Exchanges the code for a session and returns the page to show next. */
+async function redeemCode(pending: PendingEmailVerification, code: string): Promise<string> {
+  if (!pending.pendingAuthenticationToken) {
+    return verifyHeldSignIn(pending, code);
+  }
+
+  const authentication = await workos.userManagement.authenticateWithEmailVerification({
+    clientId: WORKOS_CLIENT_ID,
+    code,
+    pendingAuthenticationToken: pending.pendingAuthenticationToken,
+  });
+  return completeSignIn(authentication, pending.redirectPath);
+}
+
 export async function verifyEmailCode(formData: FormData): Promise<VerifyEmailResult> {
   const input = formData.get('code');
   const code = typeof input === 'string' ? input.replaceAll(/\s/g, '') : '';
@@ -53,18 +87,7 @@ export async function verifyEmailCode(formData: FormData): Promise<VerifyEmailRe
   }
 
   try {
-    const { user, accessToken, refreshToken, organizationId } =
-      await workos.userManagement.authenticateWithEmailVerification({
-        clientId: WORKOS_CLIENT_ID,
-        code,
-        pendingAuthenticationToken: pending.pendingAuthenticationToken,
-      });
-
-    await createSession({ accessToken, refreshToken, user, organizationId });
-    await syncAuthenticatedUser(user, organizationId);
-    await clearPendingEmailVerification();
-
-    return { nextPath: pending.redirectPath };
+    return { nextPath: await redeemCode(pending, code) };
   } catch (error) {
     const nextPath = await startPendingStep(error, { redirectPath: pending.redirectPath });
     if (nextPath) {
