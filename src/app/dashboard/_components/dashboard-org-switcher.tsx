@@ -2,6 +2,7 @@
 
 import { CreateOrganization, SidebarOrgSwitcherBase, type WorkOSOrganization } from '@carefully-built/saas-kit/workos';
 
+import { signOutAction } from '@/app/(auth)/actions';
 import { fetchOrganizations, switchOrganization } from '@/lib/organization-api-client';
 import { createOrganizationLabels } from '@/lib/toolkit-labels';
 import { useOrganization } from '@/providers';
@@ -39,6 +40,7 @@ export function DashboardOrgSwitcher({
 
   return (
     <SidebarOrgSwitcherBase
+      signOutAction={signOutAction}
       canAccessSuperAdmin={canAccessSuperAdmin}
       collapsed={collapsed}
       createOrganization={renderCreateOrganization}
