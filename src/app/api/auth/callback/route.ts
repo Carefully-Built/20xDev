@@ -4,6 +4,7 @@ import type { NextRequest } from 'next/server';
 
 import { consumeOAuthState } from '@/lib/oauth-state';
 import { startPendingStep } from '@/lib/pending-authentication';
+import { withReturnPath } from '@/lib/return-path';
 import { completeSignIn } from '@/lib/sign-in';
 import { WORKOS_CLIENT_ID, workos } from '@/lib/workos';
 
@@ -47,6 +48,8 @@ export async function GET(request: NextRequest): Promise<Response> {
     }
 
     console.error('Auth callback failed:', error);
-    return NextResponse.redirect(new URL('/login?error=oauth_callback_failed', origin));
+    return NextResponse.redirect(
+      new URL(withReturnPath('/login?error=oauth_callback_failed', returnPath), origin),
+    );
   }
 }

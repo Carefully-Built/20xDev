@@ -49,6 +49,7 @@ beforeEach(() => {
   userManagement.getAuthorizationUrl.mockReturnValue('https://api.workos.com/authorize');
   userManagement.authenticateWithCode.mockResolvedValue({
     accessToken: 'access',
+    organizationId: 'org_1',
     refreshToken: 'refresh',
     user,
   });
@@ -155,9 +156,55 @@ describe('callback', () => {
   });
 });
 
+describe('the page asked for before signing in', () => {
+  const CHECKOUT = '/api/stripe/checkout?tier=Pro';
+
+  async function signInWithGoogle(from: string): Promise<string> {
+    const url = await getGoogleAuthUrl(undefined, from);
+    const state = await start(url.slice(url.indexOf('?')));
+    return open(callback, `/api/auth/callback?code=c&state=${state}`);
+  }
+
+  test('opens after Google', async () => {
+    expect(await signInWithGoogle(CHECKOUT)).toBe(`${APP}${CHECKOUT}`);
+  });
+
+  test('waits for an organization when the user has none', async () => {
+    userManagement.authenticateWithCode.mockResolvedValue({
+      accessToken: 'access',
+      refreshToken: 'refresh',
+      user,
+    });
+    expect(await signInWithGoogle(CHECKOUT)).toBe(
+      `${APP}/onboarding?from=${encodeURIComponent(CHECKOUT)}`,
+    );
+  });
+
+  test('is kept on the login page when Google fails', async () => {
+    userManagement.authenticateWithCode.mockRejectedValue(new Error('down'));
+    expect(await signInWithGoogle(CHECKOUT)).toBe(
+      `${APP}/login?error=oauth_callback_failed&from=${encodeURIComponent(CHECKOUT)}`,
+    );
+  });
+
+  test.each(['https://evil.example/', '//evil.example', '/\\evil.example', '/.//evil.example'])(
+    'is replaced by the dashboard when it is %j',
+    async (from) => {
+      expect(await signInWithGoogle(from)).toBe(`${APP}/dashboard`);
+    },
+  );
+});
+
 describe('return path', () => {
-  test.each(['/dashboard/files', '/dashboard?tab=1#top'])('keeps %s', (path) => {
+  test.each([
+    '/dashboard/files',
+    '/dashboard?tab=1#top',
+    '/loginx',
+    '/api/stripe/checkout?tier=Pro',
+    '/api/stripe/portal-url',
+  ])('keeps %s', (path) => {
     expect(getReturnPath(path, APP)).toBe(path);
+    expect(getReturnPath(path)).toBe(path);
   });
 
   test.each([
@@ -172,7 +219,11 @@ describe('return path', () => {
     'javascript:alert(1)',
     'http://[',
     '/api/auth/authorize',
+    '/api/stripe/checkout/../../organizations',
+    '/login?from=/login',
+    '/onboarding',
   ])('replaces %j', (path) => {
     expect(getReturnPath(path, APP)).toBe('/dashboard');
+    expect(getReturnPath(path)).toBe('/dashboard');
   });
 });

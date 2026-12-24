@@ -279,3 +279,58 @@ describe('resend', () => {
     expect(userManagement.sendVerificationEmail).toHaveBeenLastCalledWith({ userId: 'user_9' });
   });
 });
+
+describe('the page asked for before signing in', () => {
+  const CHECKOUT = '/api/stripe/checkout?tier=Pro';
+  const from = (path: string): FormData =>
+    form({ email: EMAIL, from: path, password: 'a-long-password' });
+
+  test('opens after an email login', async () => {
+    userManagement.authenticateWithPassword.mockResolvedValue({
+      ...authenticated,
+      organizationId: 'org_1',
+    });
+    expect(await signIn(from(CHECKOUT))).toMatchObject({ nextPath: CHECKOUT });
+    expect(cookieJar.has('session')).toBe(true);
+  });
+
+  test('survives sign-up and its code, then waits for the first organization', async () => {
+    userManagement.createUser.mockResolvedValue({ id: 'user_1' });
+    userManagement.authenticateWithPassword.mockRejectedValue(verificationRequired());
+    userManagement.authenticateWithEmailVerification.mockResolvedValue(authenticated);
+
+    expect(await signUp(from(CHECKOUT))).toMatchObject({ nextPath: '/verify-email' });
+    expect(await verifyEmailCode(form({ code: '123456' }))).toEqual({
+      nextPath: `/onboarding?from=${encodeURIComponent(CHECKOUT)}`,
+    });
+  });
+
+  test('survives when the app sends the code itself, even if a new login is needed', async () => {
+    userManagement.createUser.mockResolvedValue({ id: 'user_1' });
+    userManagement.authenticateWithPassword.mockResolvedValue({
+      ...authenticated,
+      user: { ...authenticated.user, emailVerified: false },
+    });
+    userManagement.verifyEmail.mockResolvedValue({ user: authenticated.user });
+    userManagement.authenticateWithRefreshToken.mockRejectedValue(new Error('expired'));
+
+    await signUp(from(CHECKOUT));
+    expect(await verifyEmailCode(form({ code: '123456' }))).toEqual({
+      nextPath: `/login/email?from=${encodeURIComponent(CHECKOUT)}`,
+    });
+  });
+
+  test.each(['https://evil.example/', '//evil.example', '/\\evil.example', '/.//evil.example'])(
+    'is replaced by the dashboard when it is %j',
+    async (path) => {
+      userManagement.authenticateWithPassword.mockResolvedValue(authenticated);
+      expect(await signIn(from(path))).toEqual({ success: true });
+
+      userManagement.createUser.mockResolvedValue({ id: 'user_1' });
+      userManagement.authenticateWithPassword.mockRejectedValue(verificationRequired());
+      userManagement.authenticateWithEmailVerification.mockResolvedValue(authenticated);
+      await signUp(from(path));
+      expect(await verifyEmailCode(form({ code: '123456' }))).toEqual({ nextPath: '/dashboard' });
+    },
+  );
+});

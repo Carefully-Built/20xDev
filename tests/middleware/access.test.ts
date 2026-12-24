@@ -31,6 +31,9 @@ describe('public paths', () => {
     '/pricing',
     '/cookies',
     '/api/stripe/webhook',
+    // These send a signed-out buyer to /login with the plan.
+    '/api/stripe/checkout',
+    '/api/stripe/portal-url',
     '/api/e2e/reset',
     '/api/revalidate',
   ])('%s is public', (path) => {
@@ -41,7 +44,8 @@ describe('public paths', () => {
     '/dashboard',
     '/super-admin',
     '/api/organizations',
-    '/api/stripe/checkout',
+    '/api/stripe/other',
+    '/onboarding',
     '/loginx',
     '/api/e2efoo',
     '/unknown',

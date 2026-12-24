@@ -3,6 +3,7 @@ import {
   clearPendingEmailVerification,
   createPendingEmailVerification,
 } from './pending-email-verification';
+import { HOME_PATH, withReturnPath } from './return-path';
 import { clearPendingOrganizationSelection, createSession } from './session';
 import { workos } from './workos';
 
@@ -60,5 +61,9 @@ export async function completeSignIn(
   await clearPendingEmailVerification();
   await syncAuthenticatedUser(user, organizationId);
 
-  return redirectPath;
+  // The page asked for may need an organization. Onboarding creates one first, or
+  // passes straight on. The dashboard makes that check itself.
+  return organizationId || redirectPath === HOME_PATH
+    ? redirectPath
+    : withReturnPath('/onboarding', redirectPath);
 }

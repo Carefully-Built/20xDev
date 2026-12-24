@@ -5,14 +5,19 @@ import { redirect } from 'next/navigation';
 import type { AuthResult } from './_lib/auth-result';
 
 import { startPendingStep } from '@/lib/pending-authentication';
+import { getReturnPath, HOME_PATH, RETURN_PARAM } from '@/lib/return-path';
 import { deleteSession } from '@/lib/session';
 import { completeSignIn } from '@/lib/sign-in';
 import { WORKOS_CLIENT_ID, workos } from '@/lib/workos';
 
-const HOME_PATH = '/dashboard';
-
-export async function getGoogleAuthUrl(invitationToken?: string): Promise<string> {
-  const query = new URLSearchParams({ provider: 'google' });
+export async function getGoogleAuthUrl(
+  invitationToken?: string,
+  returnPath?: string,
+): Promise<string> {
+  const query = new URLSearchParams({
+    provider: 'google',
+    return_to: getReturnPath(returnPath),
+  });
   if (invitationToken) {
     query.set('invitation_token', invitationToken);
   }
@@ -22,6 +27,8 @@ export async function getGoogleAuthUrl(invitationToken?: string): Promise<string
 /** Signs in with a password, or names the step that comes first. */
 async function authenticate(formData: FormData, userId?: string): Promise<AuthResult> {
   const invitationToken = formData.get('invitationToken');
+  const from = formData.get(RETURN_PARAM);
+  const redirectPath = getReturnPath(typeof from === 'string' ? from : null);
   let nextPath: string | null;
 
   try {
@@ -31,9 +38,9 @@ async function authenticate(formData: FormData, userId?: string): Promise<AuthRe
       password: formData.get('password') as string,
       invitationToken: typeof invitationToken === 'string' ? invitationToken : undefined,
     });
-    nextPath = await completeSignIn(authentication, HOME_PATH);
+    nextPath = await completeSignIn(authentication, redirectPath);
   } catch (error) {
-    nextPath = await startPendingStep(error, { redirectPath: HOME_PATH, userId });
+    nextPath = await startPendingStep(error, { redirectPath, userId });
     if (!nextPath) {
       throw error;
     }
@@ -42,7 +49,7 @@ async function authenticate(formData: FormData, userId?: string): Promise<AuthRe
   return nextPath === HOME_PATH
     ? { success: true }
     : // `error` serves callers that do not follow `nextPath`.
-      { success: false, error: 'One more step is needed to sign in.', nextPath };
+      { success: false, error: 'Continue on the next page.', nextPath };
 }
 
 /**

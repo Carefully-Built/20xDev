@@ -8,6 +8,7 @@ import {
   getResendDelay,
   type PendingEmailVerification,
 } from '@/lib/pending-email-verification';
+import { withReturnPath } from '@/lib/return-path';
 import { completeSignIn } from '@/lib/sign-in';
 import { WORKOS_CLIENT_ID, workos } from '@/lib/workos';
 
@@ -56,7 +57,7 @@ async function verifyHeldSignIn(
     // The code is spent and the address is verified, so a normal sign-in works.
     console.error('Sign-in after verification failed:', error);
     await clearPendingEmailVerification();
-    return '/login/email';
+    return withReturnPath('/login/email', redirectPath);
   }
 }
 

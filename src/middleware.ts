@@ -15,6 +15,10 @@ const PUBLIC_PREFIXES = [
   // Endpoints that check their own signature, secret or token. A session
   // redirect would break them: a webhook sender has no cookie.
   '/api/stripe/webhook',
+  // Opened from the pricing page and links. They read the session themselves and
+  // send a signed-out visitor to /login with the chosen plan; a 401 would lose it.
+  '/api/stripe/checkout',
+  '/api/stripe/portal-url',
   '/api/e2e',
   '/api/revalidate',
   '/api/auth',

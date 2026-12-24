@@ -1,6 +1,6 @@
 export interface AuthResult {
   readonly success: boolean;
   readonly error?: string;
-  /** Set when WorkOS needs one more step, such as the email code. No session exists yet. */
+  /** The page to open: one more step, such as the email code, or the page asked for. */
   readonly nextPath?: string;
 }
