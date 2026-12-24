@@ -32,10 +32,10 @@ function getMobileNavClasses(variant: 'default' | 'landing'): {
     trigger: variant === 'landing' ? 'rounded-full md:hidden' : 'md:hidden',
     content: variant === 'landing' ? 'border-black/10 bg-[color:var(--landing-surface)]' : undefined,
     link: variant === 'landing'
-      ? 'text-sm font-medium text-black/65 transition-colors hover:text-black'
+      ? 'text-sm font-medium text-foreground/65 transition-colors hover:text-foreground'
       : 'text-sm font-medium text-muted-foreground transition-colors hover:text-foreground',
     button: variant === 'landing'
-      ? 'w-full rounded-full border border-black/8 bg-white text-[color:var(--landing-ink)] hover:bg-white/90'
+      ? 'w-full rounded-full border bg-card text-card-foreground hover:bg-card/90'
       : 'w-full',
   };
 }

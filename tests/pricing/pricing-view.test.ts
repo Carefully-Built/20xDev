@@ -32,7 +32,9 @@ describe('light-only paths', () => {
     expect(isLightOnlyPath('/login', true)).toBe(false);
   });
 
-  test('covers nothing when the marketing site is off', () => {
+  test('covers only the contact page when the marketing site is off', () => {
     expect(isLightOnlyPath('/', false)).toBe(false);
+    expect(isLightOnlyPath('/pricing', false)).toBe(false);
+    expect(isLightOnlyPath('/contact', false)).toBe(true);
   });
 });

@@ -24,7 +24,7 @@ export function MainNav({
           className={cn(
             'text-sm font-medium transition-colors',
             variant === 'landing'
-              ? 'text-[0.95rem] font-normal tracking-[-0.02em] text-black/58 hover:text-black'
+              ? 'text-[0.95rem] font-normal tracking-[-0.02em] text-foreground/60 hover:text-foreground'
               : 'text-muted-foreground hover:text-foreground'
           )}
         >
