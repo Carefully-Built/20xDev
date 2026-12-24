@@ -1,22 +1,91 @@
 import { createNextMiddleware } from 'gt-next/middleware';
+import { unsealData } from 'iron-session';
+import { NextResponse } from 'next/server';
+
+import type { NextRequest } from 'next/server';
 
 /**
- * gt-next locale detection middleware.
+ * Session gate plus locale detection.
  *
- * `localeRouting: false` is deliberate: it makes gt-next resolve the request
- * locale from `Accept-Language` (when no `generaltranslation.locale` cookie is
- * set) and pass it to the server render via the gt locale header — WITHOUT
- * adding any `/<locale>` URL prefix or redirecting. This keeps every existing
- * route/link unchanged while making page content default to the user's browser
- * language (so it matches the embedded WorkOS widget, which already localizes to
- * the browser). If a `generaltranslation.locale` cookie is already present, it
- * takes priority over `Accept-Language`.
- *
- * Resolution priority (gt-next): cookie → Accept-Language → defaultLocale (en).
+ * Every path needs a session unless it is listed here, so a new route is private
+ * by default. The home page is matched exactly in `isPublicPath`: as a prefix,
+ * '/' would match every path and open the whole app.
  */
-export default createNextMiddleware({ localeRouting: false });
+const PUBLIC_PREFIXES = [
+  // Endpoints that check their own signature, secret or token. A session
+  // redirect would break them: a webhook sender has no cookie.
+  '/api/stripe/webhook',
+  '/api/e2e',
+  '/api/revalidate',
+  '/api/auth',
+  // Sign-in
+  '/login',
+  '/signup',
+  '/forgot-password',
+  '/update-password',
+  // Public pages
+  '/about',
+  '/blog',
+  '/contact',
+  '/cookie-policy',
+  '/cookies',
+  '/demo',
+  '/pricing',
+  '/privacy',
+  '/terms',
+];
+
+/**
+ * Locale: cookie, then Accept-Language, then the default. `localeRouting: false`
+ * keeps URLs free of a locale prefix.
+ */
+const localeMiddleware = createNextMiddleware({ localeRouting: false });
+
+export function isPublicPath(pathname: string): boolean {
+  return (
+    pathname === '/' ||
+    PUBLIC_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+  );
+}
+
+function isApiPath(pathname: string): boolean {
+  return pathname === '/api' || pathname.startsWith('/api/');
+}
+
+/** Cheap gate only: pages and routes still read the full session themselves. */
+async function hasSession(request: NextRequest): Promise<boolean> {
+  const cookie = request.cookies.get(process.env.WORKOS_COOKIE_NAME ?? 'session');
+  const password = process.env.WORKOS_COOKIE_PASSWORD;
+
+  if (!cookie?.value || !password) {
+    return false;
+  }
+
+  try {
+    const session = await unsealData<{ accessToken?: string }>(cookie.value, { password });
+    return Boolean(session.accessToken);
+  } catch {
+    return false;
+  }
+}
+
+export async function middleware(request: NextRequest): Promise<Response> {
+  const { pathname } = request.nextUrl;
+
+  if (!isPublicPath(pathname) && !(await hasSession(request))) {
+    return isApiPath(pathname)
+      ? NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      : NextResponse.redirect(new URL('/login', request.url));
+  }
+
+  return isApiPath(pathname) ? NextResponse.next() : localeMiddleware(request);
+}
 
 export const config = {
-  // Match all paths except API routes, Next.js internals, and static files.
-  matcher: [String.raw`/((?!api|static|.*\..*|_next).*)`],
+  // Everything except Next.js internals and static assets. The extensions are
+  // listed so that a dot in a route segment does not skip the gate.
+  // The value must stay a plain literal: Next.js reads it at build time.
+  matcher: [
+    '/((?!_next/|.*\\.(?:avif|css|gif|ico|jpe?g|js|map|png|svg|txt|webmanifest|webp|woff2?|xml)$).*)',
+  ],
 };
