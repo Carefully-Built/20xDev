@@ -8,8 +8,8 @@ export default function UpdatePasswordPage(): React.ReactElement {
   return (
     <AuthUpdatePasswordPage
       resetPassword={resetPassword}
-      subtitle="Inserisci la nuova password"
-      title="Aggiorna password"
+      subtitle="Enter your new password."
+      title="Set a new password"
     />
   );
 }

@@ -24,6 +24,8 @@ const expectedAuthCopyByPath = {
     'Go to dashboard',
     'Back to login',
   ],
+  'src/app/(auth)/forgot-password/page.tsx': ['Forgot your password?'],
+  'src/app/(auth)/update-password/page.tsx': ['Set a new password'],
   'src/app/(auth)/signup/email/page.tsx': [
     'Sign up with email',
     'Already have an account?',

@@ -8,8 +8,8 @@ export default function ForgotPasswordPage(): React.ReactElement {
   return (
     <AuthForgotPasswordPage
       sendPasswordResetEmail={sendPasswordResetEmail}
-      subtitle="Inserisci la tua email per ricevere il link di reset della password"
-      title="Password dimenticata"
+      subtitle="Enter your email address and we will send you a link to reset your password."
+      title="Forgot your password?"
     />
   );
 }
