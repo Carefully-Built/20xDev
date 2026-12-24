@@ -84,6 +84,12 @@ export async function createSession(
     throw new Error('WorkOS env incomplete');
   }
 
+  // WorkOS verifies the address before it signs anyone in, unless that setting is
+  // off. Access by email (the super admin list, for one) relies on it.
+  if (!data.user.emailVerified) {
+    throw new Error('Verify your email address before signing in');
+  }
+
   const cookieStore = await cookies();
   const encryptedSession = await sealData(
     {

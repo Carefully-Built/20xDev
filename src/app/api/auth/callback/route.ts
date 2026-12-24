@@ -2,16 +2,9 @@ import { NextResponse } from 'next/server';
 
 import type { NextRequest } from 'next/server';
 
-import {
-  normalizeOrganizationSelectionOptions,
-  type OrganizationSelectionOption,
-} from '@/lib/auth-organization-selection';
 import { syncAuthenticatedUser } from '@/lib/convex-user-sync';
-import {
-  clearPendingOrganizationSelection,
-  createPendingOrganizationSelection,
-  createSession,
-} from '@/lib/session';
+import { startPendingStep } from '@/lib/pending-authentication';
+import { clearPendingOrganizationSelection, createSession } from '@/lib/session';
 import { WORKOS_CLIENT_ID, workos } from '@/lib/workos';
 
 function getSafeRedirectPath(raw: string | null): string {
@@ -24,104 +17,6 @@ function getSafeRedirectPath(raw: string | null): string {
   }
 
   return raw;
-}
-
-interface OrganizationSelectionErrorData {
-  code?: string;
-  error?: string;
-  error_description?: string;
-  message?: string;
-  organizations?: {
-    id?: string;
-    imageUrl?: string | null;
-    image_url?: string | null;
-    logoUrl?: string | null;
-    logo_url?: string | null;
-    name?: string;
-    organization?: {
-      id?: string;
-      imageUrl?: string | null;
-      image_url?: string | null;
-      logoUrl?: string | null;
-      logo_url?: string | null;
-      name?: string;
-    };
-    organizationId?: string;
-    organizationName?: string;
-  }[];
-  organizationSelections?: {
-    id?: string;
-    imageUrl?: string | null;
-    image_url?: string | null;
-    logoUrl?: string | null;
-    logo_url?: string | null;
-    name?: string;
-    organization?: {
-      id?: string;
-      imageUrl?: string | null;
-      image_url?: string | null;
-      logoUrl?: string | null;
-      logo_url?: string | null;
-      name?: string;
-    };
-  }[];
-  organization_selections?: {
-    id?: string;
-    imageUrl?: string | null;
-    image_url?: string | null;
-    logoUrl?: string | null;
-    logo_url?: string | null;
-    name?: string;
-    organization?: {
-      id?: string;
-      imageUrl?: string | null;
-      image_url?: string | null;
-      logoUrl?: string | null;
-      logo_url?: string | null;
-      name?: string;
-    };
-  }[];
-  pending_authentication_token?: string;
-  pendingAuthenticationToken?: string;
-}
-
-function extractOrganizationSelectionError(error: unknown): {
-  organizations: OrganizationSelectionOption[];
-  pendingAuthenticationToken: string;
-} | null {
-  if (!(error instanceof Error)) {
-    return null;
-  }
-
-  const enrichedError = error as Error & {
-    rawData?: OrganizationSelectionErrorData;
-  };
-  const rawData = enrichedError.rawData ?? {};
-  const errorCode = rawData.code ?? rawData.error;
-  const errorMessage = rawData.error_description ?? rawData.message ?? error.message;
-  const requiresSelection =
-    errorCode === 'organization_selection_required'
-    || errorMessage.toLowerCase().includes('choose an organization');
-
-  if (!requiresSelection) {
-    return null;
-  }
-
-  const pendingAuthenticationToken =
-    rawData.pending_authentication_token ?? rawData.pendingAuthenticationToken;
-
-  if (!pendingAuthenticationToken) {
-    return null;
-  }
-
-  return {
-    organizations: [
-      ...normalizeOrganizationSelectionOptions(rawData.organizations),
-      ...normalizeOrganizationSelectionOptions(rawData.organizationSelections),
-      ...normalizeOrganizationSelectionOptions(rawData.organization_selections),
-    ],
-    pendingAuthenticationToken,
-  };
 }
 
 export async function GET(request: NextRequest): Promise<Response> {
@@ -156,16 +51,10 @@ export async function GET(request: NextRequest): Promise<Response> {
 
     return NextResponse.redirect(new URL(getSafeRedirectPath(state), request.url));
   } catch (error) {
-    const selectionData = extractOrganizationSelectionError(error);
+    const nextPath = await startPendingStep(error, { redirectPath: getSafeRedirectPath(state) });
 
-    if (selectionData) {
-      await createPendingOrganizationSelection({
-        organizations: selectionData.organizations,
-        pendingAuthenticationToken: selectionData.pendingAuthenticationToken,
-        redirectPath: getSafeRedirectPath(state),
-      });
-
-      return NextResponse.redirect(new URL('/login/select-organization', request.url));
+    if (nextPath) {
+      return NextResponse.redirect(new URL(nextPath, request.url));
     }
 
     console.error('Auth callback failed:', error);

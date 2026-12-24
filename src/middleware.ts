@@ -23,6 +23,7 @@ const PUBLIC_PREFIXES = [
   '/signup',
   '/forgot-password',
   '/update-password',
+  '/verify-email',
   // Public pages
   '/about',
   '/blog',

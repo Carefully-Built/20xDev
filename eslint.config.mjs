@@ -17,7 +17,6 @@ const shadcnPatterns = [
 
 // Files that predate the size limits. Do not add to this list: split the file.
 const oversizedFiles = [
-  'src/app/api/auth/callback/route.ts',
   'src/app/dashboard/notes/page.tsx',
   'src/components/layout/Footer.tsx',
   'src/components/layout/mobile-nav.tsx',

@@ -2,7 +2,10 @@
 
 import { redirect } from 'next/navigation';
 
+import type { AuthResult } from './_lib/auth-result';
+
 import { syncAuthenticatedUser } from '@/lib/convex-user-sync';
+import { startPendingStep } from '@/lib/pending-authentication';
 import { createSession, deleteSession } from '@/lib/session';
 import { WORKOS_CLIENT_ID, WORKOS_REDIRECT_URI, workos } from '@/lib/workos';
 
@@ -15,28 +18,45 @@ export async function getGoogleAuthUrl(): Promise<string> {
   }));
 }
 
-export async function signUp(formData: FormData): Promise<{ success: boolean; error?: string }> {
-  const email = formData.get('email') as string;
-  const password = formData.get('password') as string;
-
+/** Signs in with a password, or names the step WorkOS asks for first. */
+async function authenticate(
+  email: string,
+  password: string,
+  userId?: string,
+): Promise<AuthResult> {
   try {
-    await workos.userManagement.createUser({
-      email,
-      password,
-      emailVerified: true,
-    });
-
-    const { user: authenticatedUser, accessToken, refreshToken } =
+    const { user, accessToken, refreshToken } =
       await workos.userManagement.authenticateWithPassword({
         clientId: WORKOS_CLIENT_ID,
         email,
         password,
-    });
+      });
 
-    await syncAuthenticatedUser(authenticatedUser);
-    await createSession({ accessToken, refreshToken, user: authenticatedUser });
+    await createSession({ accessToken, refreshToken, user });
+    await syncAuthenticatedUser(user);
 
     return { success: true };
+  } catch (error) {
+    const nextPath = await startPendingStep(error, { redirectPath: '/dashboard', userId });
+    if (!nextPath) {
+      throw error;
+    }
+    // `error` serves callers that do not follow `nextPath`.
+    return { success: false, error: 'One more step is needed to sign in.', nextPath };
+  }
+}
+
+/**
+ * The account starts unverified: only the code WorkOS emails proves that the
+ * address belongs to the person signing up. Never pass `emailVerified` here.
+ */
+export async function signUp(formData: FormData): Promise<AuthResult> {
+  const email = formData.get('email') as string;
+  const password = formData.get('password') as string;
+
+  try {
+    const { id } = await workos.userManagement.createUser({ email, password });
+    return await authenticate(email, password, id);
   } catch (error) {
     console.error('Sign up error:', error);
     return {
@@ -46,22 +66,12 @@ export async function signUp(formData: FormData): Promise<{ success: boolean; er
   }
 }
 
-export async function signIn(formData: FormData): Promise<{ success: boolean; error?: string }> {
+export async function signIn(formData: FormData): Promise<AuthResult> {
   const email = formData.get('email') as string;
   const password = formData.get('password') as string;
 
   try {
-    const { user, accessToken, refreshToken } =
-      await workos.userManagement.authenticateWithPassword({
-        clientId: WORKOS_CLIENT_ID,
-        email,
-        password,
-      });
-
-    await syncAuthenticatedUser(user);
-    await createSession({ accessToken, refreshToken, user });
-
-    return { success: true };
+    return await authenticate(email, password);
   } catch (error) {
     console.error('Sign in error:', error);
     return {
