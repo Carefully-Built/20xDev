@@ -15,8 +15,8 @@ The project already has a working foundation for:
 - Multi-organization flows with WorkOS widgets
 - Convex-backed app data
 - Protected dashboard area
-- Items and files CRUD flows
-- Blog and Sanity Studio integration
+- Contacts, notes, calendar and files flows
+- Blog backed by Sanity content
 - Basic internationalization plumbing with General Translation
 - Optional PostHog client instrumentation
 
@@ -50,7 +50,7 @@ The project does **not** yet have real application code for several technologies
 
 | Done | Logo | Technology | Status | Notes |
 |---|---|---|---|---|
-| [x] | <img src="public/images/stack/sanity.png" alt="Sanity" width="22" /> | Sanity | Implemented | Blog, Studio, schemas, webhook route |
+| [x] | <img src="public/images/stack/sanity.png" alt="Sanity" width="22" /> | Sanity | Implemented | Blog and webhook route; host the Studio as its own project |
 | [x] | <img src="public/images/stack/posthog.png" alt="PostHog" width="22" /> | PostHog | Implemented | Client integration exists in the app |
 | [ ] | <img src="public/images/stack/gt.svg" alt="General Translation" width="22" /> | General Translation | Partial | Package and locale config exist, app-wide localization is incomplete |
 | [ ] | <img src="public/images/stack/datafast.png" alt="DataFast" width="22" /> | DataFast | Not implemented | Mentioned only |
@@ -75,16 +75,15 @@ The project does **not** yet have real application code for several technologies
 |---|---|---|---|---|
 | [x] | <img src="public/images/stack/knip.svg" alt="Knip" width="22" /> | Knip | Partial | Installed but not scripted or enforced |
 | [x] | <img src="public/images/stack/coderabbit.png" alt="CodeRabbit" width="22" /> | CodeRabbit | Not implemented | Mentioned in docs, not configured in repo |
-| [x] | <img src="public/images/stack/sonarcloud.ico" alt="SonarCloud" width="22" /> | SonarCloud | Implemented | GitHub Action present |
 | [x] | <img src="public/images/stack/prettier.png" alt="Prettier" width="22" /> | Prettier | Implemented | Formatter configured |
 
 ## Features Already Built
 
-- Public landing pages: home, pricing, about, contact, blog, privacy, terms
+- Public landing pages: home, pricing, about, contact, blog, privacy, terms, cookies
 - Auth routes: login, signup, forgot password, update password
 - Dashboard shell and protected layout
 - Organization create, switch, update, and delete flows
-- Convex tables for users, organizations, items, and files
+- Convex tables for users, organizations, contacts, activities, notes, and files
 - File upload UI and file listing flows
 - Blog category pages and post detail pages
 - Sanity revalidation endpoint at `/api/revalidate`
@@ -104,10 +103,9 @@ These variables are referenced by the current codebase or scripts:
 | `WORKOS_REDIRECT_URI` | Yes | WorkOS callback URL |
 | `NEXT_PUBLIC_APP_URL` | Recommended | Canonical app URL, used in blog metadata |
 | `NEXT_PUBLIC_CAL_DISCOVERY_CALL_URL` | Optional | Contact page booking link |
-| `NEXT_PUBLIC_SANITY_PROJECT_ID` | Yes for Sanity | Sanity client and Studio config |
+| `NEXT_PUBLIC_SANITY_PROJECT_ID` | Yes for Sanity | Sanity client; the blog is empty without it |
 | `NEXT_PUBLIC_SANITY_DATASET` | Yes for Sanity | Sanity dataset |
 | `SANITY_REVALIDATE_SECRET` | Needed for webhook revalidation | Validates Sanity webhook requests |
-| `SANITY_API_TOKEN` | Optional | Used by `scripts/seed-content.mjs` |
 | `NEXT_PUBLIC_POSTHOG_KEY` | Optional | Enables PostHog in the frontend |
 | `NEXT_PUBLIC_POSTHOG_HOST` | Optional | Overrides default PostHog host |
 | `NEXT_PUBLIC_POSTHOG_DEV` | Optional | Allows PostHog during development |
@@ -123,14 +121,12 @@ Use this as the current operational checklist for the project and the requested 
 - [x] Tailwind CSS 4 and shadcn/ui
 - [x] Convex schema and generated API
 - [x] WorkOS auth flows in app code
-- [x] Sanity Studio and blog integration
-- [x] Dashboard, items, and files sections
+- [x] Sanity-backed blog
+- [x] Dashboard, contacts, calendar, notes, and files sections
 - [x] General Translation package installed and locale config present
-- [x] SonarCloud GitHub Action present
 
 ### Environment and deployment
 
-- [ ] Add a safe `.env.example` file that matches the variables used in the app
 - [ ] Move all real secrets out of tracked/local shared files as needed and rotate any exposed credentials
 - [ ] Confirm production `NEXT_PUBLIC_APP_URL`
 - [ ] Confirm production `WORKOS_REDIRECT_URI`
@@ -224,7 +220,6 @@ The requested implementation is Resend through the official Convex Resend compon
 
 - [x] Users table
 - [x] Organizations table
-- [x] Items table
 - [x] Files table
 - [x] Convex auth integration with WorkOS
 - [ ] Confirm production deployment wiring end to end
@@ -232,12 +227,10 @@ The requested implementation is Resend through the official Convex Resend compon
 ### Sanity
 
 - [x] Sanity client
-- [x] Sanity Studio route
-- [x] Blog schemas and queries
+- [x] Blog queries
 - [x] Revalidation route
 - [ ] Add `SANITY_REVALIDATE_SECRET`
 - [ ] Configure the Sanity webhook to call `/api/revalidate`
-- [ ] Add `SANITY_API_TOKEN` if content seeding is needed
 
 ### PostHog
 
@@ -307,7 +300,7 @@ The requested implementation is ElevenLabs via the Convex component. Reference:
 
 - [x] ESLint
 - [x] Prettier
-- [x] SonarCloud workflow
+- [x] Vitest
 - [ ] Add a `knip` script to `package.json`
 - [ ] Decide whether to run Knip in CI
 - [ ] Decide whether CodeRabbit should actually be configured or removed from project messaging
@@ -344,15 +337,21 @@ bun run build
 bun run start
 bun run lint
 bun run typecheck
+bun run test
 bun run check
 bun run format
 ```
 
 Notes:
 
-- `bun run build` triggers `convex deploy` only when `VERCEL_ENV=production`.
-- `scripts/setup.sh` expects `.env.example`, but that file does not currently exist.
-- Sanity Studio is available at `/studio`.
+- On Vercel, builds of `main` and `develop` deploy Convex first when `CONVEX_DEPLOY_KEY` is set (see `vercel.json`). Other builds only build the app.
+- `bun.lock` is the only lockfile.
+
+## Access Model
+
+- **Routes are private by default.** `src/middleware.ts` lists the public paths; anything else needs a session. Pages redirect to `/login` and API routes answer 401. Add a new public page or a self-authenticated endpoint (a webhook, for example) to `PUBLIC_PREFIXES`.
+- **Convex functions check the caller's organization** with `requireOrganizationUser` or `getOrganizationUser` from `convex/lib/organization_user.ts`.
+- **User rows are written by the server only:** by the WorkOS webhook and by the sign-in sync, which is signed with `WORKOS_API_KEY`. Set the same key on the app and on the Convex deployment.
 
 ## Project Structure
 
@@ -364,11 +363,11 @@ src/
   hooks/               Custom React hooks
   lib/                 Utilities and integration helpers
   providers/           App providers
-  sanity/              Sanity client, config, schemas
+  sanity/              Sanity client and queries
   types/               Shared TypeScript types
 
 convex/
-  functions/           Queries and mutations
+  functions/           Queries, mutations and actions
   tables/              Table definitions
   schema.ts            Combined Convex schema
   auth.ts              Convex auth integration

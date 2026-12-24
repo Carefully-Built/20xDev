@@ -58,7 +58,6 @@ default **on**, so 20xdev's own site is unchanged.
 | Env var | Effect | Default |
 |---|---|---|
 | `NEXT_PUBLIC_FEATURE_BLOG` | `=0` removes Blog nav + 404s `/blog` (and skips Sanity at build) | on |
-| `NEXT_PUBLIC_FEATURE_STUDIO` | `=0` 404s `/studio` | on |
 | `NEXT_PUBLIC_FEATURE_MARKETING_SITE` | `=0` drops 20xdev's marketing — see below | on |
 
 When `NEXT_PUBLIC_FEATURE_MARKETING_SITE=0` (a fork that brings its own landing):
@@ -76,14 +75,16 @@ The footer columns/links and legal/dashboard surfaces are unaffected. Default
 
 ## 5. Pricing as config
 
-The pricing offer lives in `src/config/pricing.ts` (`pricingConfig` / `featuredPlan`):
-price, period, inclusions, and CTAs. The pricing page renders from it, so changing
-the offer (or scripting it) is a config edit, not a JSX edit. The shape is a
-`plans[]` array so it also supports multiple recurring tiers later.
+The offer lives in `src/config/pricing.ts` as `PRICING_TIERS`: name, price,
+interval, highlights and CTA. The file is data only, so changing the offer (or
+scripting it) never touches JSX. `src/lib/pricing-view.ts` turns the tiers into
+display values:
 
-The **landing footer CTA card** (when shown) also reads `featuredPlan` for its
-price label and button text, so the footer offer can never drift from the pricing
-page. 20xdev's default plan is `79€`, so the rendered copy is unchanged.
+- one tier with `interval: 'once'` renders the launch-deal page (the default);
+- anything else renders a tier grid that follows the light/dark theme.
+
+The landing footer CTA card reads the same values, so it cannot drift from the
+pricing page.
 
 ## 6. Dashboard sidebar default state
 

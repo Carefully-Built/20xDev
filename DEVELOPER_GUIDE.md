@@ -38,7 +38,7 @@ Comprehensive guide to the 20xdev SaaS boilerplate architecture and component pa
 | Server State | TanStack React Query 5 + Convex |
 | Auth | WorkOS (AuthKit + Organizations) |
 | Database | Convex (real-time, serverless) |
-| CMS | Sanity Studio |
+| CMS | Sanity (content API) |
 | Analytics | PostHog |
 | Localization | General Translation (gt-next) |
 | URL State | nuqs 2 |
@@ -54,11 +54,10 @@ src/
 │   ├── (landing)/         # Marketing site
 │   ├── dashboard/         # Protected dashboard
 │   │   ├── _components/   # Dashboard-specific components
-│   │   ├── items/         # Items CRUD page
+│   │   ├── contacts/      # Contacts CRUD page
 │   │   ├── files/         # Files management
 │   │   └── settings/      # Settings pages
-│   ├── api/               # API routes
-│   └── studio/            # Sanity Studio
+│   └── api/               # API routes
 ├── components/
 │   ├── ui/               # shadcn/ui components
 │   ├── forms/            # Form field components
@@ -70,13 +69,13 @@ src/
 ├── types/                 # TypeScript types
 ├── schemas/               # Zod validation schemas
 ├── config/               # Site configuration
-└── sanity/               # Sanity client and schemas
+└── sanity/               # Sanity client and queries
 
 convex/
 ├── functions/            # Convex queries and mutations
 │   ├── users/
 │   ├── organizations/
-│   ├── items/
+│   ├── contacts/
 │   └── files/
 ├── tables/               # Convex table definitions
 ├── auth.ts               # Convex auth configuration
@@ -258,12 +257,12 @@ Translations are managed via the General Translation dashboard.
 
 ### Testing Before Done
 
-1. Run `bun run check`
+1. Run `bun run check` and `bun run test`
 2. Test in browser:
    - Sign in/up flow
    - Organization creation
    - Organization switching
-   - CRUD operations (items page)
+   - CRUD operations (contacts page)
    - Settings pages
 
 ---

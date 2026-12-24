@@ -116,7 +116,7 @@ export function useItems(organizationId: string) {
    - Sign in/up flow
    - Organization creation (if no org)
    - Organization switching (if multiple orgs)
-   - CRUD operations (items page)
+   - CRUD operations (contacts page)
    - Settings pages
 
 ## File Structure
@@ -128,7 +128,7 @@ src/
 │   ├── (landing)/         # Public pages
 │   ├── dashboard/         # Protected dashboard
 │   │   ├── _components/   # Dashboard-specific components
-│   │   ├── items/         # Items CRUD page
+│   │   ├── contacts/      # Contacts CRUD page
 │   │   └── settings/      # Settings pages
 │   └── api/               # API routes
 ├── components/            # Shared UI components
