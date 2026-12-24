@@ -43,7 +43,8 @@ function matchesFilters(contact: Contact, filters: Record<string, string>): bool
       return true;
     }
 
-    return String(contact[key as keyof Contact] ?? '') === value;
+    const field: unknown = contact[key as keyof Contact];
+    return (typeof field === 'string' || typeof field === 'number' ? String(field) : '') === value;
   });
 }
 
@@ -116,7 +117,7 @@ export function useContactsPage() {
       pagination: {
         currentPage: 1,
         endIndex: filteredData.length,
-        onPageChange: () => {},
+        onPageChange: () => undefined,
         pageSize: 20,
         startIndex: 0,
         totalItems: filteredData.length,

@@ -4,13 +4,27 @@ import reactPlugin from 'eslint-plugin-react';
 import reactHooksPlugin from 'eslint-plugin-react-hooks';
 import importPlugin from 'eslint-plugin-import';
 
-// Shadcn generated files and Convex functions - these get relaxed rules
+// Shadcn generated files, Convex functions and tests - these get relaxed rules
 const shadcnPatterns = [
   'src/components/ui/**',
   'src/app/**/_components/**',
   'src/app/dashboard/page.tsx',
   'src/hooks/use-mobile.ts',
   'convex/**', // Convex functions use dynamic types
+  'tests/**',
+  'e2e/**',
+];
+
+// Files that predate the size limits. Do not add to this list: split the file.
+const oversizedFiles = [
+  'src/app/api/auth/callback/route.ts',
+  'src/app/dashboard/notes/page.tsx',
+  'src/components/layout/Footer.tsx',
+  'src/components/layout/mobile-nav.tsx',
+  'src/lib/integrations/google/google-calendar-routes.ts',
+  'src/lib/integrations/google/google-calendar.ts',
+  'src/lib/session.ts',
+  'src/providers/workos-convex-auth.tsx',
 ];
 
 export default tseslint.config(
@@ -21,16 +35,22 @@ export default tseslint.config(
       '*.config.*',
       'convex/_generated/**',
       '.netlify/**',
-      'scripts/**',
-      'tests/**',
-      '*.config.mjs',
-      'deno.lock',
+      '.vercel/**',
+      'playwright-report/**',
+      'test-results/**',
     ],
   },
 
   // Base TypeScript strict config
   ...tseslint.configs.strictTypeChecked,
   ...tseslint.configs.stylisticTypeChecked,
+
+  // The presets above apply to every file, but only TypeScript files get type
+  // information. Without this, one plain JS file aborts the whole run.
+  {
+    files: ['**/*.js', '**/*.jsx', '**/*.mjs', '**/*.cjs'],
+    ...tseslint.configs.disableTypeChecked,
+  },
 
   // Main application code - STRICT
   {
@@ -142,5 +162,10 @@ export default tseslint.config(
       'react/react-in-jsx-scope': 'off',
       'react/prop-types': 'off',
     },
+  },
+
+  {
+    files: oversizedFiles,
+    rules: { 'max-lines': 'off', 'max-lines-per-function': 'off' },
   },
 );

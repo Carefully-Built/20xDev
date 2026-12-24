@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'vitest';
 
 const projectRoot = process.cwd();
 
@@ -13,7 +13,7 @@ describe('brand logo wordmark fallback', () => {
   test('preserves sizing and style props on the text wordmark branch', () => {
     const source = readSource('src/components/shared/brand-logo.tsx');
     const wordmarkStart = source.indexOf("if (siteConfig.logo === 'wordmark')");
-    const imageReturnStart = source.indexOf('  return (\n    <Image');
+    const imageReturnStart = source.indexOf('    <Image\n');
 
     expect(wordmarkStart).toBeGreaterThanOrEqual(0);
     expect(imageReturnStart).toBeGreaterThan(wordmarkStart);

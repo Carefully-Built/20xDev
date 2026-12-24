@@ -90,7 +90,16 @@ export function createGoogleCalendarEventsGetHandler(options: GoogleCalendarRout
   };
 }
 
-function parseSyncEventPayload(payload: Record<string, unknown>) {
+interface SyncEventPayload {
+  readonly allDay: boolean;
+  readonly description: string | undefined;
+  readonly endAt: number | undefined;
+  readonly startAt: number;
+  readonly timeZone: string;
+  readonly title: string;
+}
+
+function parseSyncEventPayload(payload: Record<string, unknown>): SyncEventPayload {
   if (
     typeof payload.title !== 'string' ||
     !payload.title.trim() ||

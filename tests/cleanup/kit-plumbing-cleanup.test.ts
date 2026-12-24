@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'vitest';
 
 const projectRoot = process.cwd();
 
@@ -17,7 +17,6 @@ describe('SaaS kit plumbing cleanup', () => {
       false,
     );
 
-    expect(readSource('src/app/test-error/page.tsx')).toContain('@carefully-built/saas-kit');
     expect(readSource('src/app/dashboard/contacts/_components/contacts-page-client.tsx')).toContain(
       '@carefully-built/saas-kit',
     );

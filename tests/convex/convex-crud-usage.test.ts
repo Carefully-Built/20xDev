@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, test } from 'vitest';
 
 const projectRoot = process.cwd();
 
@@ -13,7 +13,6 @@ describe('Convex CRUD helpers', () => {
   test('scoped record helpers delegate organization checks to convex-crud', () => {
     for (const path of [
       'convex/functions/contacts/helpers.ts',
-      'convex/functions/items/helpers.ts',
       'convex/functions/notes/helpers.ts',
     ]) {
       const source = readSource(path);

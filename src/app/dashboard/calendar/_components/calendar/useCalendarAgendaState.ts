@@ -73,5 +73,5 @@ export function useCalendarAgendaState({
     createActivityType: () => Promise.resolve(activityTypes[0]._id),
     updateActivityType: () => Promise.resolve(),
     archiveActivityType: () => Promise.resolve(),
-  }) as CalendarAgendaState;
+  });
 }

@@ -49,5 +49,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "convex/**", "tests/**"]
+  "exclude": ["node_modules", "convex/**"]
 }

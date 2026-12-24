@@ -59,7 +59,7 @@ export function resolveActivityAssociations(
 function stripUndefinedValues(data: StoredActivityData): StoredActivityData {
   return Object.fromEntries(
     Object.entries(data).filter(([, value]) => value !== undefined),
-  ) as StoredActivityData;
+  );
 }
 
 export function toStoredActivityPayload(

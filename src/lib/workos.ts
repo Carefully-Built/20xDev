@@ -15,9 +15,9 @@ function getWorkOS(): WorkOS {
 }
 
 // Proxy for backward compatibility - lazily initializes
-export const workos = new Proxy({} as WorkOS, {
-  get(_target, prop: keyof WorkOS) {
-    return getWorkOS()[prop];
+export const workos = new Proxy(Object.create(null) as WorkOS, {
+  get(_target, prop): unknown {
+    return Reflect.get(getWorkOS(), prop);
   },
 });
 

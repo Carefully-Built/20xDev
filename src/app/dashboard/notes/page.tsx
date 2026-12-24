@@ -10,13 +10,13 @@ import { toast } from 'sonner';
 import type { Id } from '@convex/_generated/dataModel';
 
 import { useContactsByOrganization } from '@/hooks/use-contacts';
-import { associationPickerLabels, notesCrudLabels } from '@/lib/toolkit-labels';
 import {
   useCreateNote,
   useDeleteNote,
   useNotesByOrganization,
   useUpdateNote,
 } from '@/hooks/use-notes';
+import { associationPickerLabels, notesCrudLabels } from '@/lib/toolkit-labels';
 import { useOrganization } from '@/providers';
 
 interface DashboardNote extends NoteListItem {

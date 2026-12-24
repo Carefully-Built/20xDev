@@ -1,7 +1,8 @@
+import type { NextRequest, NextResponse } from 'next/server';
+
 import { getGmailAccessToken } from '@/lib/integrations/workos/workos-pipes';
 import { getSession } from '@/lib/session';
 
-import type { NextRequest, NextResponse } from 'next/server';
 
 interface GmailListResponse {
   messages?: {

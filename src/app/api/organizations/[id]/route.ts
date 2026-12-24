@@ -34,13 +34,13 @@ export async function PATCH(request: NextRequest, { params }: RouteParams): Prom
     }
 
     const { id } = await params;
-    const body = (await request.json()) as UpdateOrgBody;
+    const body = (await request.json()) as Partial<UpdateOrgBody>;
 
     if (!(await canManageOrganization(session.user.id, id))) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
-    if (!body.name?.trim()) {
+    if (typeof body.name !== 'string' || !body.name.trim()) {
       return NextResponse.json({ error: 'Organization name required' }, { status: 400 });
     }
 
