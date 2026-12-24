@@ -40,13 +40,16 @@ export function BrandLogo({
     );
   }
 
+  // The bundled artwork in /images is black. A project's own logo (in /brand) is left alone.
+  const invertInDark = siteConfig.logo.startsWith('/images/') && 'dark:invert';
+
   return (
     <Image
       src={siteConfig.logo}
       alt={siteConfig.name}
       width={width}
       height={height}
-      className={className}
+      className={cn(invertInDark, className)}
       priority={priority}
       style={style}
     />

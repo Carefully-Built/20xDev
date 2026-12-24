@@ -8,7 +8,9 @@
 
 @source '../**/*.{ts,tsx}';
 @source '../../node_modules/@carefully-built/*/dist/**/*.{js,mjs}';
-@source '../../../carefully-built-saas-kit/packages/**/*.{ts,tsx,mjs}';
+@source "../../node_modules/@carefully-built/ui/dist";
+@source "../../node_modules/@carefully-built/app-shell/dist";
+@source "../../node_modules/@carefully-built/saas-kit/dist";
 
 @custom-variant dark (&:is(.dark *));
 

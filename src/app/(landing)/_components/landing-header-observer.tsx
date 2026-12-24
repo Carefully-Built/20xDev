@@ -1,38 +1,25 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useTheme } from 'next-themes';
 
-export function LandingHeaderObserver(): React.ReactElement | null {
-  const { theme, setTheme } = useTheme();
-
+/** Switches the landing header to its solid style once the hero scrolls away. */
+export function LandingHeaderObserver(): null {
   useEffect(() => {
-    if (!theme) {
-      return undefined;
-    }
-
     const root = document.documentElement;
     const hero = document.querySelector('[data-landing-hero]');
-    const previousTheme = theme;
-
-    setTheme('light');
 
     if (!hero) {
       root.dataset.landingHeaderSolid = 'true';
       return () => {
         delete root.dataset.landingHeaderSolid;
-        setTheme(previousTheme);
       };
     }
 
     const observer = new IntersectionObserver(
-      (entries) => {
-        const [entry] = entries;
+      ([entry]) => {
         root.dataset.landingHeaderSolid = entry?.isIntersecting ? 'false' : 'true';
       },
-      {
-        threshold: 0.12,
-      }
+      { threshold: 0.12 },
     );
 
     observer.observe(hero);
@@ -40,9 +27,8 @@ export function LandingHeaderObserver(): React.ReactElement | null {
     return () => {
       observer.disconnect();
       delete root.dataset.landingHeaderSolid;
-      setTheme(previousTheme);
     };
-  }, [setTheme, theme]);
+  }, []);
 
   return null;
 }
