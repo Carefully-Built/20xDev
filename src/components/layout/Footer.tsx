@@ -1,6 +1,7 @@
 'use client';
 
 import { T } from 'gt-next';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -9,10 +10,11 @@ import { Copyright } from '@/components/shared/copyright';
 import { PoweredBy } from '@/components/shared/powered-by';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
-import { featuredPlan } from '@/config/pricing';
 import { landingNav, siteConfig } from '@/config/site';
+import { launchDeal } from '@/lib/pricing-view';
 
 const landingFooterBackground = '/images/footer.png';
+const LANDING_FOOTER_SIZE = { width: 1440, height: 642 };
 
 const socialLinks = [
   { label: 'GitHub', href: siteConfig.social.github, icon: GithubIcon },
@@ -49,6 +51,7 @@ const landingFooterColumns = [
     links: [
       { title: <T>Privacy Policy</T>, href: '/privacy' },
       { title: <T>Terms</T>, href: '/terms' },
+      { title: <T>Cookie Policy</T>, href: '/cookies' },
       { title: <T>Support</T>, href: '/contact' },
     ],
   },
@@ -88,8 +91,10 @@ const defaultLandingFooterCta: LandingFooterCta = {
 // text is identical to before; a fork that re-prices gets the new label for free.
 const contactLandingFooterCta: LandingFooterCta = {
   title: 'Start with 20x leverage',
-  description: `See the temporary ${featuredPlan.priceLabel} deal and get access to the full starter built for small AI-native teams.`,
-  buttonLabel: featuredPlan.primaryCta.label,
+  description: launchDeal
+    ? `See the temporary ${launchDeal.priceLabel} deal and get access to the full starter built for small AI-native teams.`
+    : 'See the plans and get access to the full starter built for small AI-native teams.',
+  buttonLabel: launchDeal?.ctaLabel ?? 'See pricing',
   buttonHref: '/pricing',
 };
 
@@ -112,9 +117,12 @@ function LandingFooter({
   return (
     <footer className="relative overflow-hidden bg-[#46838c] text-white">
       <div className="absolute inset-0">
-        <img
+        <Image
           src={landingFooterBackground}
           alt=""
+          width={LANDING_FOOTER_SIZE.width}
+          height={LANDING_FOOTER_SIZE.height}
+          sizes="100vw"
           className="absolute inset-x-0 bottom-0 h-auto w-full max-w-none object-contain object-bottom opacity-95"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-[#46838c]/58 via-[#46838c]/18 to-transparent" />
