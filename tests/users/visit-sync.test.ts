@@ -39,6 +39,14 @@ test('a changed organization, creator or profile is sent at once', async () => {
   expect(sync).toHaveBeenCalledTimes(4);
 });
 
+test('a profile that changed and changed back is sent each time', async () => {
+  const user = nextUser();
+  await syncUserOnVisit(user, 'org_1');
+  await syncUserOnVisit({ ...user, firstName: 'Eva' }, 'org_1');
+  await syncUserOnVisit(user, 'org_1');
+  expect(sync).toHaveBeenCalledTimes(3);
+});
+
 test('a failed sync is tried again on the next visit', async () => {
   const user = nextUser();
   sync.mockResolvedValueOnce(false);

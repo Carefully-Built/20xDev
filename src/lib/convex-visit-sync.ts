@@ -5,7 +5,7 @@ import { syncAuthenticatedUser, type SyncableWorkOSUser } from './convex-user-sy
  * nearly every load finds nothing new: Convex calls that cost money and hold the
  * page back. A server instance therefore remembers what it already sent.
  *
- * The key holds everything the sync writes, so a changed profile, organization
+ * `sent` holds everything the sync writes, so a changed profile, organization
  * or creator is sent at once. The time limit only covers rows changed from
  * elsewhere. Sign-in, organization creation and organization switch call
  * `syncAuthenticatedUser` directly and always sync.
@@ -13,25 +13,25 @@ import { syncAuthenticatedUser, type SyncableWorkOSUser } from './convex-user-sy
 export const VISIT_SYNC_TTL_MS = 5 * 60_000;
 const MAX_ENTRIES = 1000;
 
-const syncedAt = new Map<string, number>();
+/** User and organization → the last thing sent for them. */
+const lastSync = new Map<string, { sent: string; at: number }>();
 
 export async function syncUserOnVisit(
   user: SyncableWorkOSUser,
   organizationId?: string | null,
   isOrganizationCreator?: boolean,
 ): Promise<void> {
-  const key = JSON.stringify([
-    user.id,
+  const key = JSON.stringify([user.id, organizationId ?? null]);
+  const sent = JSON.stringify([
     user.email,
     user.firstName ?? null,
     user.lastName ?? null,
     user.profilePictureUrl ?? null,
-    organizationId ?? null,
     isOrganizationCreator ?? false,
   ]);
   const now = Date.now();
-  const last = syncedAt.get(key);
-  if (last !== undefined && now - last < VISIT_SYNC_TTL_MS) {
+  const last = lastSync.get(key);
+  if (last?.sent === sent && now - last.at < VISIT_SYNC_TTL_MS) {
     return;
   }
 
@@ -40,12 +40,12 @@ export async function syncUserOnVisit(
     return;
   }
 
-  syncedAt.delete(key);
-  syncedAt.set(key, now);
-  if (syncedAt.size > MAX_ENTRIES) {
-    const oldest = syncedAt.keys().next().value;
+  lastSync.delete(key);
+  lastSync.set(key, { sent, at: now });
+  if (lastSync.size > MAX_ENTRIES) {
+    const oldest = lastSync.keys().next().value;
     if (oldest !== undefined) {
-      syncedAt.delete(oldest);
+      lastSync.delete(oldest);
     }
   }
 }
