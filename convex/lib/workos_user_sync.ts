@@ -3,6 +3,8 @@ import type { MutationCtx } from '../_generated/server';
 
 import { recordCreator } from '../functions/organizations/mutations';
 
+import { patchUserIfChanged } from './patch_if_changed';
+
 export interface SyncedWorkOSUser {
   workosId: string;
   email: string;
@@ -61,22 +63,22 @@ export async function upsertUserRecord(
     isOrganizationCreator === true &&
     (await recordCreator(ctx, organizationId, user.workosId));
 
-  const updatedAt = Date.now();
   const record = {
     ...getSyncedUserFields(user),
     organizationId,
-    role: isNewCreator ? 'admin' : (existing?.role ?? 'member'),
-    updatedAt,
+    role: isNewCreator ? ('admin' as const) : (existing?.role ?? 'member'),
   };
 
   if (existing) {
-    await ctx.db.patch(existing._id, record);
+    await patchUserIfChanged(ctx, existing, record);
     return existing._id;
   }
 
+  const updatedAt = Date.now();
   return await ctx.db.insert('users', {
     ...record,
     createdAt: updatedAt,
+    updatedAt,
   });
 }
 
@@ -91,14 +93,11 @@ export async function patchUserRecords(ctx: MutationCtx, user: SyncedWorkOSUser)
     return;
   }
 
-  const patch = {
-    ...getSyncedUserFields(user),
-    updatedAt: Date.now(),
-  };
+  const fields = getSyncedUserFields(user);
 
   await Promise.all(
     users.map(async (record) => {
-      await ctx.db.patch(record._id, patch);
+      await patchUserIfChanged(ctx, record, fields);
     }),
   );
 }

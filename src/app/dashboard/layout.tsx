@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 
 import { DashboardShell } from './_components/dashboard-shell';
 
-import { syncAuthenticatedUser } from '@/lib/convex-user-sync';
+import { syncUserOnVisit } from '@/lib/convex-visit-sync';
 import { getActiveOrganizationId, listUserOrganizations } from '@/lib/organization-memberships';
 import { getSession } from '@/lib/session';
 import { isSuperAdminEmailAllowed } from '@/lib/super-admin-access';
@@ -38,7 +38,7 @@ export default async function DashboardLayout({
 
   const isCreator = organizations.find(({ id }) => id === organizationId)?.isCreator;
 
-  await syncAuthenticatedUser(session.user, organizationId, isCreator);
+  await syncUserOnVisit(session.user, organizationId, isCreator);
 
   const name =
     `${session.user.firstName ?? ''} ${session.user.lastName ?? ''}`.trim() || session.user.email;

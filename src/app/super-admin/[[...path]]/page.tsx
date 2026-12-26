@@ -56,7 +56,9 @@ const SuperAdminPage = createSuperAdminPage({
     createSession,
     getSession,
   },
-  syncUser: syncAuthenticatedUser,
+  syncUser: async (user, organizationId) => {
+    await syncAuthenticatedUser(user, organizationId);
+  },
   workos: superAdminWorkos,
   workosClientId: WORKOS_CLIENT_ID,
 });
